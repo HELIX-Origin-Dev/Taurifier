@@ -2,7 +2,7 @@
 .DS_Store
 
 # ignore compiled lib files
-lib*
+/lib*
 app/lib/*
 app/dist/*
 built-tests
