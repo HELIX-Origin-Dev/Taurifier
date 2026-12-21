@@ -1,4 +1,5 @@
 {
+  "exclude": false,
   "display_name": "Taurifier",
   "abbreviation": "TF",
   "category": "Developer Tools",
