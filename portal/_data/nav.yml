@@ -1,0 +1,5 @@
+# Extra/anchor navigation links, merged at build time with page
+# front-matter nav entries (nav_label + nav_order, deduped by URL).
+- title: Home
+  url: /
+  nav_order: 1

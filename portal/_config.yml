@@ -42,7 +42,7 @@ site:
   cache_ttl_ms: 300000
 
 catalog:
-  excluded_repos: [.github, helix-standards]
+  excluded_repos: [.github, taurifier]
   excluded_health_hosts: []
 
 header:

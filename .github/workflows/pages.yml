@@ -1,11 +1,12 @@
 name: Pages
+run-name: "Pages · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 on:
   push:
     branches: [main]
     paths:
-      - "portal/**"
-      - ".github/workflows/pages.yml"
+      - 'portal/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,25 +20,86 @@ concurrency:
 
 jobs:
   build:
+    name: Build documentation site
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: portal
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
-          node-version: 26
-      - run: node scripts/build-pages.mjs _site
-      - uses: actions/upload-pages-artifact@v5
+          token: ${{ secrets.PAT_TOKEN || github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      # Zero-build assembler (portal/scripts/build-pages.mjs): no
+      # npm install needed — js-yaml/marked are vendored. Output is
+      # self-contained (copies CNAME, _config.yml, assets/, data/).
+      - name: Build documentation
+        working-directory: portal
+        run: |
+          node scripts/build-pages.mjs _site
+          printf '{"status":"ok","service":"taurifier-docs","domain":"taurifier.helix-origin.club"}\n' > _site/health
+          touch _site/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
         with:
           path: portal/_site
+
   deploy:
-    needs: build
-    runs-on: ubuntu-latest
+    name: Deploy to GitHub Pages
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
     steps:
-      - id: deployment
+      - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          timeout: 600000
+          error_count: 20
+
+      # Extended server-side wait (see helix-standards pages.yml):
+      # if the first attempt failed, poll the deployments API —
+      # success of ANY deployment for this SHA is success.
+      - name: Wait for server-side Pages publish
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          deadline=$(( $(date +%s) + 480 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            ids=$(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=github-pages&sha=${GITHUB_SHA}&per_page=20" --jq '.[].id' 2>/dev/null || echo "")
+            if [ -n "$ids" ]; then
+              any_active=0
+              for d in $ids; do
+                st=$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${d}/statuses?per_page=1" --jq '.[0].state // empty' 2>/dev/null || echo "")
+                echo "$(date -u +%H:%M:%S) github-pages deployment ${d} state=${st:-unknown}"
+                if [ "$st" = "success" ]; then
+                  echo "GitHub Pages deployment succeeded server-side."
+                  exit 0
+                fi
+                if [ "$st" != "inactive" ]; then any_active=1; fi
+              done
+              if [ "$any_active" = "0" ]; then
+                echo "::error::All github-pages deployments for ${GITHUB_SHA} are inactive (superseded by a newer deploy)."
+                exit 1
+              fi
+            else
+              echo "$(date -u +%H:%M:%S) no github-pages deployment for ${GITHUB_SHA} yet — waiting"
+            fi
+            sleep 30
+          done
+          echo "::error::GitHub Pages did not report success within 8 minutes for ${GITHUB_SHA} (publish stuck or genuinely failed)."
+          exit 1
