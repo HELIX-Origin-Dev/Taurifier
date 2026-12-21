@@ -71,4 +71,4 @@ portal/_site/
 !.env.example
 
 tsconfig.tsbuildinfo
-scripts
+/scripts/
