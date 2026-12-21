@@ -57,10 +57,10 @@
   "dependencies": {
     "axios": "^1.22.0",
     "fs-extra": "^11.2.0",
-    "gitcloud": "file:../gitcloud-client",
+    "gitcloud": "git+https://github.com/HELIX-Origin-Dev/gitcloud-client.git#ed68ed95ea644e52e97c26ae75836328b0d9926c",
     "hasbin": "^1.2.3",
     "loglevel": "^1.8.1",
-    "page-icon": "file:../page-icon",
+    "page-icon": "git+https://github.com/HELIX-Origin-Dev/page-icon.git#130fe2662d341912cc6ae776b9a444d13babc8fb",
     "sanitize-filename": "^1.6.3",
     "source-map-support": "^0.5.21",
     "tmp": "^0.2.1",
