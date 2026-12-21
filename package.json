@@ -1,0 +1,151 @@
+{
+  "name": "taurifier",
+  "version": "53.0.0",
+  "description": "Turn websites into native desktop apps (Tauri v2 revival of Nativefier)",
+  "license": "MIT",
+  "author": "Goh Jia Hao",
+  "engines_README": "Bumping the minimum required Node version? You must bump: 1. package.json -> engines.node, 2. package.json -> devDependencies.@types/node , 3. tsconfig.json -> {target, lib} , 4. .github/workflows/ci.yml -> node-version",
+  "engines_READMEforEnginesNode": "Here in engines.node, we require a version as old as possible, for Nativefier to be easily installable using the stock Node.js shipped by conservative Linux distros. It's a balancing act between this, and our own dependencies requiring more a recent Node; as much as possible, try to keep supporting Debian stable; https://packages.debian.org/search?suite=stable&keywords=nodejs",
+  "engines": {
+    "node": ">= 22.12.0",
+    "npm": ">= 10.0.0"
+  },
+  "keywords": [
+    "desktop",
+    "tauri",
+    "app",
+    "native",
+    "wrapper"
+  ],
+  "main": "lib/main.js",
+  "typings": "lib/main.d.ts",
+  "bin": {
+    "taurifier": "lib/cli.js"
+  },
+  "homepage": "https://taurifier.helix-origin.club/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HELIX-Origin-Dev/taurifier.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HELIX-Origin-Dev/taurifier/issues"
+  },
+  "scripts": {
+    "build": "npm run clean && tsc --build shared src",
+    "build:watch": "npm run clean && tsc --build shared src --watch",
+    "changelog": "./.github/generate-changelog",
+    "clean": "rimraf coverage/ lib/ app/dist/ shared/lib",
+    "clean:full": "npm run clean && rimraf app/node_modules/ node_modules/",
+    "lint:fix": "eslint src shared --fix",
+    "lint:format": "prettier --write 'src/**/*.ts' 'shared/src/**/*.ts'",
+    "lint": "eslint src shared",
+    "list-outdated-deps": "npm out -l; cd app && npm out -l; true",
+    "prepare": "cd app && npm ci && cd .. && npm run build",
+    "relock:cli": "rm -rf ./node_modules/ ./npm-shrinkwrap.json && npm install --ignore-scripts --package-lock && mv package-lock.json npm-shrinkwrap.json && npm out -l",
+    "relock:app": "rm -rf ./app/node_modules/ ./app/npm-shrinkwrap.json && cd app && npm install --ignore-scripts --package-lock && mv package-lock.json npm-shrinkwrap.json && npm out -l",
+    "relock": "npm run relock:cli; npm run relock:app",
+    "test:integration": "jest --testRegex=integration-test",
+    "test:manual": "npm run build && bash .github/manual-test",
+    "test:noplaywright": "jest --testPathIgnorePatterns=playwright",
+    "test:unit": "jest",
+    "test:watch": "echo 'Remember to run npm run build:watch for the test watcher to work!' && jest --watchAll --collectCoverage=false",
+    "test:watch:unit": "echo 'Remember to run npm run build:watch for the test watcher to work!' && jest --watchAll --collectCoverage=false --testPathIgnorePatterns=integration --testPathIgnorePatterns=playwright",
+    "test:withlog": "LOGLEVEL=trace npm run test",
+    "test": "jest",
+    "watch": "npx concurrently \"npm:*:watch\""
+  },
+  "dependencies": {
+    "@electron/asar": "^4.3.4",
+    "@electron/get": "^5.1.1",
+    "@electron/packager": "^20.3.1",
+    "axios": "^1.22.0",
+    "fs-extra": "^11.2.0",
+    "gitcloud": "file:../gitcloud-client",
+    "hasbin": "^1.2.3",
+    "loglevel": "^1.8.1",
+    "ncp": "^2.0.0",
+    "page-icon": "file:../page-icon",
+    "sanitize-filename": "^1.6.3",
+    "source-map-support": "^0.5.21",
+    "tmp": "^0.2.1",
+    "yargs": "^17.7.2"
+  },
+  "devDependencies": {
+    "@types/debug": "^4.1.8",
+    "@types/fs-extra": "^11.0.1",
+    "@types/hasbin": "^1.2.0",
+    "@types/jest": "^29.5.4",
+    "@types/ncp": "^2.0.5",
+    "@types/node": "^20.5.6",
+    "@types/page-icon": "^0.3.4",
+    "@types/tmp": "^0.2.3",
+    "@types/yargs": "^17.0.24",
+    "@eslint/js": "^10.0.1",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
+    "electron": "^45.8.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.4",
+    "jest": "^30.0.0",
+    "playwright": "^1.36.2",
+    "prettier": "^3.0.1",
+    "rimraf": "^6.1.6",
+    "ts-loader": "^9.4.4",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "webpack": "^5.88.2",
+    "webpack-cli": "^5.1.4"
+  },
+  "overrides": {
+    "glob": "^15.0.9",
+    "minimatch": "^11.0.20"
+  },
+  "jest_COMMENTS": {
+    "testPathIgnorePatterns": "See https://jestjs.io/docs/configuration#testpathignorepatterns-arraystring . We set it to 1. ignore coverage for deps, and 2. be sure we test the compiled JS, which is in `lib`, not `src` or `dist`",
+    "watchPathIgnorePatterns": "See https://jestjs.io/docs/configuration#watchpathignorepatterns-arraystring . We set it for `jest --watch` (a.k.a. `npm run test:watch`) to trigger only after `tsc --watch` (a.k.a. `npm run build:watch`) completes its incremental compilation. Else, jest will pick up immediately on changes in `src` when TSC is barely running, hence testing not-recompiled-yet code and being super confusing, as 1. your changes won't be taken during this first run, and 2. the *next* run (e.g. after a second 'Save' in your editor) will actually have the new code :D"
+  },
+  "jest": {
+    "collectCoverage": true,
+    "collectCoverageFrom": [
+      "./app/dist/**/*.js",
+      "./lib/**/*.js",
+      "./shared/lib/**/*.js"
+    ],
+    "coveragePathIgnorePatterns": [
+      "[.-]test.js$"
+    ],
+    "moduleNameMapper": {
+      "^electron$": "<rootDir>/app/dist/mocks/electron.js",
+      "^@electron/get$": "<rootDir>/lib/mocks/electronGet.js",
+      "^@electron/packager$": "<rootDir>/lib/mocks/electronPackager.js"
+    },
+    "setupFiles": [
+      "./lib/jestSetupFiles"
+    ],
+    "testEnvironment": "node",
+    "testPathIgnorePatterns": [
+      "<rootDir>/app/node_modules.*",
+      "<rootDir>/app/src.*",
+      "<rootDir>/app/lib.*",
+      "<rootDir>/src.*",
+      ".+\\.d\\.ts",
+      ".+\\.js\\.map"
+    ],
+    "testRegex": "test\\.js",
+    "testTimeout": 15000,
+    "watchPathIgnorePatterns": [
+      "<rootDir>/app/lib.*",
+      "<rootDir>/app/src.*",
+      "<rootDir>/app/tsconfig.json",
+      "<rootDir>/shared/tsconfig.json",
+      "<rootDir>/src.*",
+      "<rootDir>/tsconfig-base.json"
+    ]
+  },
+  "prettier": {
+    "arrowParens": "always",
+    "singleQuote": true,
+    "trailingComma": "all"
+  }
+}

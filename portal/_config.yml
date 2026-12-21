@@ -1,0 +1,68 @@
+# Taurifier documentation — configuration for the Obsidian theme.
+# Consumed at build time by scripts/build-pages.mjs and at runtime by
+# assets/js/site-config.js (merged over assets/js/config.js defaults).
+title: "Taurifier Documentation"
+description: "Taurifier turns websites into native desktop apps with Tauri v2 — user guide, CLI reference, templates guide, and developer documentation for the maintained revival of Nativefier."
+logo: /assets/img/logo.svg
+color_scheme: dark
+
+aux_links:
+  GitHub Org: https://github.com/HELIX-Origin-Dev
+  Repository: https://github.com/HELIX-Origin-Dev/taurifier
+
+org:
+  login: HELIX-Origin-Dev
+  display_name: HELIX Origin
+
+portal:
+  domain: taurifier.helix-origin.club
+  hub_url: https://www.helix-origin.club
+  health_worker_url: https://health.helix-origin.club/health
+  health_dashboard_url: https://health.helix-origin.club/
+  wildcard_docs_base: helix-origin.club
+
+features:
+  discussions: false
+  announcements: false
+  repo_catalog: false
+  domain_health: false
+  mermaid: true
+
+discussions:
+  repo: HELIX-Origin-Dev/.github
+  repo_id: R_kgDOWCsWNg
+  category: General
+  category_id: DIC_kwDOWCsWNs4DMY99
+
+announcements:
+  category: Announcements
+  limit: 20
+
+site:
+  cache_ttl_ms: 300000
+
+catalog:
+  excluded_repos: [.github, helix-standards]
+  excluded_health_hosts: []
+
+header:
+  brand_label: "Taurifier"
+
+footer:
+  content: HELIX Origin — taurifier.helix-origin.club
+
+search:
+  enabled: false
+
+heading_anchors: true
+
+collections:
+  docs:
+    label: Documentation
+    index_label: Docs
+    book_title: "Taurifier Documentation"
+    layout: docs
+    source: _docs
+    output: true
+    permalink: /:slug/
+    index: /

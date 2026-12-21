@@ -1,0 +1,25 @@
+{
+  "display_name": "Taurifier",
+  "abbreviation": "TF",
+  "category": "Developer Tools",
+  "fallback_description": "Turn websites into native desktop apps with Tauri v2 — the maintained revival of Nativefier, with the same CLI usage and a native-webview engine.",
+  "featured": true,
+  "docs_title": "Taurifier Docs",
+  "docs_url": "https://taurifier.helix-origin.club/",
+  "icon": ".github/branding/logo/png/taurifier-256x256-dark.png",
+  "icon_light": ".github/branding/logo/png/taurifier-256x256-light.png",
+  "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
+  "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
+  "platforms": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ],
+  "topics": [
+    "helix-origin",
+    "tauri",
+    "wrapper",
+    "nativefier",
+    "desktop-apps"
+  ]
+}
