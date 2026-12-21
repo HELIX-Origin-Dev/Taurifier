@@ -39,12 +39,6 @@ flowchart LR
 > [!TIP]
 > The wrapped site loads directly in your operating system's native webview with its stock platform user agent — no hidden browser, no cookie extraction, no user-agent spoofing. Sign-in, video, and downloads behave as they do in a native app window.
 
-<p class="hx-badges">
-  <a href="https://github.com/HELIX-Origin-Dev/taurifier/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
-  <a href="https://github.com/HELIX-Origin-Dev/taurifier/actions/workflows/pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
-</p>
-
 ## Core Capabilities
 
 | Feature | Description |
