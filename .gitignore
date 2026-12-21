@@ -3,6 +3,7 @@
 
 # ignore compiled lib files
 /lib*
+/shared/lib/
 app/lib/*
 app/dist/*
 built-tests
