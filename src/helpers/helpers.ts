@@ -27,12 +27,9 @@ export function hasWine(): boolean {
   return hasbin.sync('wine');
 }
 
-// I tried to place this (and the other is* functions) in
-// a new shared helpers, but alas eslint gets real confused
-// about the type signatures and thinks they're all any.
-// TODO: Figure out a way to refactor duplicate code from
-// src/helpers/helpers.ts and app/src/helpers/helpers.ts
-// into the shared module
+// The is* platform helpers live here rather than in a shared module:
+// eslint gets confused about the type signatures when they are shared
+// and infers them all as any.
 
 export function isLinux(): boolean {
   return os.platform() === 'linux';

@@ -55,15 +55,11 @@
     "watch": "npx concurrently \"npm:*:watch\""
   },
   "dependencies": {
-    "@electron/asar": "^4.3.4",
-    "@electron/get": "^5.1.1",
-    "@electron/packager": "^20.3.1",
     "axios": "^1.22.0",
     "fs-extra": "^11.2.0",
     "gitcloud": "file:../gitcloud-client",
     "hasbin": "^1.2.3",
     "loglevel": "^1.8.1",
-    "ncp": "^2.0.0",
     "page-icon": "file:../page-icon",
     "sanitize-filename": "^1.6.3",
     "source-map-support": "^0.5.21",
@@ -75,7 +71,6 @@
     "@types/fs-extra": "^11.0.1",
     "@types/hasbin": "^1.2.0",
     "@types/jest": "^29.5.4",
-    "@types/ncp": "^2.0.5",
     "@types/node": "^20.5.6",
     "@types/page-icon": "^0.3.4",
     "@types/tmp": "^0.2.3",
@@ -83,19 +78,14 @@
     "@eslint/js": "^10.0.1",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",
-    "electron": "^45.8.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.4",
     "jest": "^30.0.0",
-    "playwright": "^1.36.2",
     "prettier": "^3.0.1",
     "rimraf": "^6.1.6",
-    "ts-loader": "^9.4.4",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.76.0",
-    "webpack": "^5.88.2",
-    "webpack-cli": "^5.1.4"
+    "typescript-eslint": "^8.76.0"
   },
   "overrides": {
     "glob": "^15.0.9",
@@ -106,20 +96,14 @@
     "watchPathIgnorePatterns": "See https://jestjs.io/docs/configuration#watchpathignorepatterns-arraystring . We set it for `jest --watch` (a.k.a. `npm run test:watch`) to trigger only after `tsc --watch` (a.k.a. `npm run build:watch`) completes its incremental compilation. Else, jest will pick up immediately on changes in `src` when TSC is barely running, hence testing not-recompiled-yet code and being super confusing, as 1. your changes won't be taken during this first run, and 2. the *next* run (e.g. after a second 'Save' in your editor) will actually have the new code :D"
   },
   "jest": {
-    "collectCoverage": true,
+    "collectCoverage": false,
     "collectCoverageFrom": [
-      "./app/dist/**/*.js",
       "./lib/**/*.js",
       "./shared/lib/**/*.js"
     ],
     "coveragePathIgnorePatterns": [
       "[.-]test.js$"
     ],
-    "moduleNameMapper": {
-      "^electron$": "<rootDir>/app/dist/mocks/electron.js",
-      "^@electron/get$": "<rootDir>/lib/mocks/electronGet.js",
-      "^@electron/packager$": "<rootDir>/lib/mocks/electronPackager.js"
-    },
     "setupFiles": [
       "./lib/jestSetupFiles"
     ],

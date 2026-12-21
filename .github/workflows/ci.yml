@@ -1,50 +1,47 @@
+# CI — thin trigger into the org test gate (helix-test-lab), profile
+# `node`: install, repo audit (org standards), test suite on Windows +
+# Linux. Packaging does NOT happen here.
 name: CI
 run-name: "CI · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'shared/**'
+      - 'app/**'
+      - 'templates/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'VERSION'
+      - 'tsconfig*.json'
+      - 'eslint.config.mjs'
+      - '.github/workflows/ci.yml'
+      - '.github/hub.json'
   pull_request:
-    branches: [main]
+    paths:
+      - 'src/**'
+      - 'shared/**'
+      - 'app/**'
+      - 'templates/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'VERSION'
+      - 'tsconfig*.json'
+      - 'eslint.config.mjs'
+      - '.github/workflows/ci.yml'
+      - '.github/hub.json'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   validate:
-    name: Validate CLI (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-          cache-dependency-path: |
-            npm-shrinkwrap.json
-            app/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci --no-fund
-
-      - name: Build
-        run: npm run build
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Unit tests
-        run: npm run test:unit
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    with:
+      repository: ${{ github.repository }}
+      ref: ${{ github.sha }}
+      profile: node
+    secrets: inherit
