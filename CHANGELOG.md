@@ -4,6 +4,13 @@ All notable changes to **Taurifier** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [53.0.1] - 2026-12-22
+
+### Fixed
+
+- **Template Android builds:** desktop-only surfaces (menu, tray, global-shortcut/single-instance/window-state/autostart plugins, maximized-at-start, dock counter badge) are now `cfg(desktop)`-gated in the canonical Rust core so `--platform android` templates compile.
+- **Template macOS builds:** `TitleBarStyle` import corrected to the Tauri 2.13 crate-root path (`tauri::TitleBarStyle`).
+
 ## [53.0.0] - 2026-12-22
 
 ### Breaking changes
