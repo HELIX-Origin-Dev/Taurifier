@@ -117,7 +117,6 @@ pub fn create_main_window<R: tauri::Runtime>(
         f64::from(options.width.unwrap_or(1280)),
         f64::from(options.height.unwrap_or(800)),
     )
-    .fullscreen(options.full_screen)
     .always_on_top(options.always_on_top)
     .decorations(!options.hide_window_frame)
     .visible(!start_in_tray)
@@ -278,10 +277,11 @@ pub fn create_main_window<R: tauri::Runtime>(
         });
     }
 
-    // Maximized-at-start is desktop-only (no such builder method on mobile).
+    // Maximized/fullscreen-at-start are desktop-only (no such builder
+    // methods on mobile).
     #[cfg(desktop)]
     {
-        builder = builder.maximized(options.maximize);
+        builder = builder.maximized(options.maximize).fullscreen(options.full_screen);
     }
 
     let window = builder.build()?;
