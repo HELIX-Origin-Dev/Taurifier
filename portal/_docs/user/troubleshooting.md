@@ -32,7 +32,7 @@ Icon resolution order: your `--icon` → icons catalogue → site favicon → pl
 
 ## Sign-in problems (Google etc.)
 
-Native webviews present the platform's real browser user agent, which is what sign-in flows check — overriding it with `--user-agent` was removed because it breaks that identity. If a provider still refuses embedded sign-in on your platform, `--system-browser-auth` (on by default) routes Google sign-in to your default browser. Popup/window.open sign-in flows are routed back into the app window when internal.
+Native webviews present the platform's real browser user agent, which is what sign-in flows check — overriding it with `--user-agent` was removed because it breaks that identity. Sign-in must happen inside the app's own webview — a separate browser's session/cookies never transfer into the app profile. Popup/window.open sign-in flows are routed back into the app window when internal.
 
 ## Site UI looks clipped or covered in ads
 

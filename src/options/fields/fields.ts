@@ -3,7 +3,7 @@ import { AppOptions } from '../../../shared/src/options/model';
 import { name } from './name';
 
 type OptionPostprocessor = {
-  namespace: 'nativefier' | 'packager';
+  namespace: 'taurifier' | 'packager';
   option: 'icon' | 'name';
   processor: (options: AppOptions) => Promise<string | undefined>;
 };

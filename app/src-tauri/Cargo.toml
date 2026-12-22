@@ -1,7 +1,7 @@
 [package]
-name = "nativefier-app"
+name = "taurifier-app"
 version = "1.0.0"
-description = "Nativefier-wrapped web app (Tauri v2 template)"
+description = "Taurifier-wrapped web app (Tauri v2 template)"
 authors = ["HELIX Origin"]
 license = "MIT"
 edition = "2021"
@@ -17,6 +17,20 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "devtools"] }
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-http = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-updater = "2"
+discord-rpc-client = { version = "0.4", features = ["rich_presence"] }
+taurifier-adblock = { path = "../adblock" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }

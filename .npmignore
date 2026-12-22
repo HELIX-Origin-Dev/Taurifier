@@ -1,5 +1,6 @@
 /*
 !lib/
+!assets/
 !icon-scripts
 !npm-shrinkwrap.json
 .DS_Store
@@ -15,9 +16,6 @@ src/
 *.test.js
 *.test.js.map
 app/*
-!app/lib/
-!app/inject/
-!app/nativefier.json
-!app/package.json
-!app/npm-shrinkwrap.json
+!app/src-tauri/
+!frameworks/
 .vscode/

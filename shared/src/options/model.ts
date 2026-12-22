@@ -2,6 +2,33 @@ export type TitleBarValue =
   'default' | 'hidden' | 'hiddenInset' | 'customButtonsOnHover';
 export type TrayValue = 'true' | 'false' | 'start-in-tray';
 
+export type ThemeValue = 'dark' | 'light' | 'system';
+
+/** One bookmarks-menu entry (--bookmarks-menu JSON file). */
+export type BookmarkItem = {
+  label?: string;
+  title?: string;
+  url?: string;
+  href?: string;
+  children?: BookmarkItem[];
+};
+
+/** App-managed download options (`--file-download-options <json>`).
+ * Presence enables downloads; `saveAs: true` prompts per download.
+ * Extensible — extra keys pass through to the template runtime. */
+export interface FileDownloadOptions {
+  saveAs?: boolean;
+  [key: string]: unknown;
+}
+
+/** Updater configuration (`--updater <json>`), stamped into
+ * tauri.conf.json under plugins.updater by the builder. */
+export interface UpdaterOptions {
+  endpoints: string[];
+  pubkey?: string;
+  [key: string]: unknown;
+}
+
 /** Build/packaging options for the Tauri builder. */
 export interface PackagerOptions {
   appVersion?: string;
@@ -9,10 +36,11 @@ export interface PackagerOptions {
   buildVersion?: string;
   bundleTargets?: string;
   icon?: string | string[];
-  appTemplate?: string;
+  iconUserSupplied?: boolean;
+  framework?: string;
+  template?: string;
   identifier?: string;
   installMode?: string;
-  installerTemplate?: string;
   name?: string;
   skipBundle?: boolean;
   out?: string;
@@ -27,14 +55,22 @@ export interface PackagerOptions {
 
 export interface AppOptions {
   packager: PackagerOptions;
-  nativefier: {
+  taurifier: {
     accessibilityPrompt: boolean;
+    adguard?: string[];
+    adguardEnabled: boolean;
+    adguardRules?: string[];
+    adguardSupplement?: string[];
     alwaysOnTop: boolean;
+    autostart: boolean;
+    discordRpc?: string;
+    protocol?: string[];
+    updater?: UpdaterOptions;
     backgroundColor?: string;
-    basicAuthPassword?: string;
-    basicAuthUsername?: string;
     blockExternalUrls: boolean;
-    bookmarksMenu?: string;
+    bookmarksMenu?: BookmarkItem[];
+    browserExtensions?: string[];
+    cloudflare: boolean;
     bounce: boolean;
     clearCache: boolean;
     counter: boolean;
@@ -43,8 +79,7 @@ export interface AppOptions {
     disableDevTools: boolean;
     disableGpu: boolean;
     diskCacheSize?: number;
-    downloadsEnabled: boolean;
-    saveAs: boolean;
+    fileDownloadOptions?: FileDownloadOptions;
     enableEs3Apis: boolean;
     fastQuit: boolean;
     fullScreen: boolean;
@@ -57,15 +92,15 @@ export interface AppOptions {
     internalUrls?: string;
     lang?: string;
     maximize: boolean;
-    nativefierVersion: string;
-    processEnvs?: string;
+    taurifierVersion: string;
+    processEnvs?: Record<string, string> | string;
     proxy?: string;
     proxyRules?: string;
     quiet?: boolean;
     showMenuBar: boolean;
     singleInstance: boolean;
     strictInternalUrls: boolean;
-    systemBrowserAuth: boolean;
+    theme?: ThemeValue;
     titleBarStyle?: TitleBarValue;
     tray: TrayValue;
     verbose: boolean;
@@ -100,14 +135,23 @@ export type GlobalShortcut = {
 };
 
 export type RawOptions = {
+  adguard?: string[];
+  adguardEnabled?: boolean;
+  catalogue?: string;
+  catalog?: string;
+  optionsFile?: string;
   alwaysOnTop?: boolean;
   appVersion?: string;
+  autostart?: boolean;
+  discordRpc?: string;
+  protocol?: string;
+  updater?: UpdaterOptions | string;
   arch?: string;
   backgroundColor?: string;
-  basicAuthPassword?: string;
-  basicAuthUsername?: string;
   blockExternalUrls?: boolean;
-  bookmarksMenu?: string;
+  bookmarksMenu?: string | BookmarkItem[];
+  browserExtensions?: string[];
+  cloudflare?: boolean;
   bounce?: boolean;
   buildVersion?: string;
   bundleTargets?: string;
@@ -118,8 +162,7 @@ export type RawOptions = {
   disableDevTools?: boolean;
   disableGpu?: boolean;
   diskCacheSize?: number;
-  downloadsEnabled?: boolean;
-  saveAs?: boolean;
+  fileDownloadOptions?: string | FileDownloadOptions;
   enableEs3Apis?: boolean;
   fastQuit?: boolean;
   fullScreen?: boolean;
@@ -127,10 +170,10 @@ export type RawOptions = {
   height?: number;
   hideWindowFrame?: boolean;
   icon?: string;
-  appTemplate?: string;
+  framework?: string;
+  template?: string;
   identifier?: string;
   ignoreCertificate?: boolean;
-  installerTemplate?: string;
   ignoreGpuBlacklist?: boolean;
   inject?: string[];
   insecure?: boolean;
@@ -148,7 +191,7 @@ export type RawOptions = {
   overwrite?: boolean;
   platform?: string;
   portable?: boolean;
-  processEnvs?: string;
+  processEnvs?: Record<string, string> | string;
   proxy?: string;
   proxyRules?: string;
   quiet?: boolean;
@@ -156,9 +199,9 @@ export type RawOptions = {
   signingIdentity?: string;
   singleInstance?: boolean;
   strictInternalUrls?: boolean;
-  systemBrowserAuth?: boolean;
   targetUrl?: string;
   tauriOptions?: Record<string, unknown>;
+  theme?: ThemeValue;
   titleBarStyle?: TitleBarValue;
   tray?: TrayValue;
   verbose?: boolean;

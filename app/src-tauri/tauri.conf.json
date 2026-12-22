@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NativefierApp",
+  "productName": "TaurifierApp",
   "version": "0.1.0",
-  "identifier": "dev.helix.nativefier.placeholder",
+  "identifier": "dev.helix.taurifier.placeholder",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -10,6 +10,7 @@
     "beforeBuildCommand": "npm run build"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [],
     "security": {
       "csp": null

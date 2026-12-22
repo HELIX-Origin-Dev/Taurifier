@@ -15,7 +15,7 @@ Requirements: Node.js ≥ 22.12. Rust is **not** a manual prerequisite: the buil
 
 ## Repo layout
 
-- `src/` — CLI + builder (TypeScript): `cli.ts` (yargs surface), `options/` (normalization + inference), `build/` (Tauri pipeline: `buildNativefierApp`, `prepareTauriApp`), `infer/` (title/icon/OS inference), `helpers/`.
+- `src/` — CLI + builder (TypeScript): `cli.ts` (yargs surface), `options/` (normalization + inference), `build/` (Tauri pipeline: `buildTaurifierApp`, `prepareTauriApp`), `infer/` (title/icon/OS inference), `helpers/`.
 - `shared/src/options/model.ts` — the `RawOptions`/`AppOptions` contract shared by CLI and programmatic API. Every option lands here first.
 - `app/` — the bundled default template: Svelte frontend (`app/src/`) + Tauri shell (`app/src-tauri/`). The frontend is build-time shell/fallback only; the main window loads the target site directly in the native webview.
 - `templates/installer/stock/` — bundled generic installer template (the installer default).
@@ -41,12 +41,11 @@ Useful env knobs while developing:
 
 - `TAURIFIER_CACHE_DIR` — shared cache root (default `~/.cache/taurifier/`).
 - `CARGO_TARGET_DIR` — override the shared cargo target dir.
-- `NATIVEFIER_TEMPLATES_REPO` — templates repo URL override.
 - `CARGO_BUILD_JOBS` — parallelism cap (the dev box has ~3.7 GB RAM; `2` is safe there).
 
 ## Template development
 
-Templates are modular: shared logic in app-level modules, OS-specific behavior only in cfg-gated `platform/{windows,macos,linux}` modules — never scattered platform branches in shared code. The builder contract (generated `nativefier-options.json`, `generated_inject.rs`, `tauri.conf.json` stamping) is documented in the [architecture guide](https://taurifier.helix-origin.club/developer/architecture/).
+Templates are modular: shared logic in app-level modules, OS-specific behavior only in cfg-gated `platform/{windows,macos,linux}` modules — never scattered platform branches in shared code. The builder contract (generated `taurifier-options.json`, `generated_inject.rs`, `tauri.conf.json` stamping) is documented in the [architecture guide](https://taurifier.helix-origin.club/developer/architecture/).
 
 ## Verification standards
 

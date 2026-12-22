@@ -1,50 +1,53 @@
 ---
 title: "Templates"
-description: "App and installer templates: opt-in layouts, premade templates, and writing your own."
+description: "Framework scaffolds: the scripted core generates your app, you redesign it freely."
 slug: "user/templates"
 category: "User Guide"
 weight: 3
 ---
 
-Taurifier ships with a default Svelte app template and a generic `stock` installer template. Everything else is **opt-in**: no template is ever auto-applied beyond those defaults.
+Taurifier does not bundle complete app templates. The builder's scripted
+core generates a Tauri v2 webapp for your site with every feature your
+args specify — then the generated workspace is yours to redesign (the
+classic Nativefier flow).
 
-## App templates (`--app-template`)
+## Framework scaffolds (`--framework`)
 
-Accepted values:
+The frontend scaffold is chosen at generation time:
 
-- **Full path** to a Tauri v2 app template directory.
-- **Name** — resolved in order: `<pkg>/templates/app/<name>`, `<pkg>/templates/<name>`, `./templates/...`, a sibling `nativefier-templates` checkout, the shared cache (`~/.cache/taurifier/templates/app/<name>`), and finally the templates repository (pulled into the shared cache and read through its index).
+- **`vanilla`** (default) — Tauri v2's own default scaffold: plain
+  HTML/JS with a tiny dev server and build copy step, no dependencies.
+- **`svelte`**, **`react`**, **`vue`** — Vite scaffolds for those
+  frameworks.
 
-Layout forms understood: split (`templates/app/<name>` + `templates/installer/<name>`), bundle (`<name>/app` + `<name>/installer`), and flat (template directory with `src-tauri/` at its root).
+All four share the same canonical Rust core; only the frontend files
+differ. Every scaffold ships a memory-first storage helper
+(`cacheGet`/`cacheSet`/`secureGet`/`secureSet`) backed by the SQLite
+persistence layer on a background worker thread.
 
-Any Tauri v2 frontend framework works in a premade/user template (React, Vue, Svelte, vanilla…); only the bundled default template is Svelte.
+## Installers
 
-## Installer templates (`--installer-template`)
+Installers are the stock Tauri v2 bundle installers (NSIS/MSI on
+Windows, DMG/app on macOS, deb/AppImage/RPM on Linux). There is no
+custom installer-template system; customize via `--tauri-options`
+(the escape hatch merged into `tauri.conf.json`) in the generated app.
 
-Custom installer UI, opt-in only. Resolution mirrors app templates under `templates/installer/<name>`. A template directory may contain:
+## Making it yours
 
-- `template.nsi` — full custom NSIS installer template (handlebars)
-- `hooks.nsh` / `hooks.nsi` — NSIS hook macros (`NSIS_HOOK_PREINSTALL`, `NSIS_HOOK_POSTINSTALL`, `NSIS_HOOK_PREUNINSTALL`, `NSIS_HOOK_POSTUNINSTALL`, `NSIS_HOOK_PREFINISHPAGE`)
-- `header.bmp` (150×57), `sidebar.bmp` (164×314) — installer art
+After generation, edit the workspace freely: redesign the UI, add
+features, change the frontend. The builder contract baked into the
+generated app:
 
-The builder copies these into `src-tauri/windows/` and wires `nsis.template` / `nsis.installerHooks` / `nsis.headerImage` / `nsis.sidebarImage` accordingly (overridable via `--tauri-options`).
+- `src-tauri/taurifier-options.json` — the normalized per-app options
+  your args produced (read by the Rust core),
+- `src-tauri/src/generated_inject.rs` — concatenated `--inject` scripts,
+- stamped identity in `tauri.conf.json` (product name, version,
+  identifier from your name/URL unless `--identifier` is given),
+- beneficial plugins included out of the box (dialog, fs, http,
+  notification, clipboard, window-state, SQLite) with local-frontend
+  capabilities; arg-gated plugins (deep-link, autostart, updater)
+  stamp their capabilities at build time.
 
-Bundled options:
-
-- **`stock`** (default) — generic, unbranded wizard layout with stock art.
-- **`helix-modernxp`** — the shared HELIX Origin Modern-XP installer template used by our own app templates; pass it explicitly: `--installer-template helix-modernxp`.
-
-## Writing your own template
-
-A template is any Tauri v2 project. The builder:
-
-- copies it to a scratch workspace,
-- writes `src-tauri/nativefier-options.json` (the normalized per-app options) and `src-tauri/src/generated_inject.rs` (concatenated `--inject` scripts) — your Rust opts in by reading/including them,
-- stamps identity into `tauri.conf.json` (product name, version, identifier, installer mode/signing, your `--tauri-options` merge),
-- generates the full icon set from the resolved source icon (`tauri icon`), and builds.
-
-Templates use a modular structure: shared helpers for shared logic and per-OS modules (`platform/{windows,macos,linux}`) for platform-specific behavior, so one platform's constraints never block another.
-
-## Premade templates
-
-Per-site premade templates (e.g. LewdZone, nhentai, rule34video, and a tray music player) live in the templates repository / shared cache and are used by name, e.g. `taurifier https://lewdzone.com --app-template lewdzone`.
+Per-site working configurations (options + inject fixes) come from the
+catalogue: `taurifier --catalog <id>` applies a curated entry so the
+app works out of the box.

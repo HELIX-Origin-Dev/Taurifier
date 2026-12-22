@@ -3,12 +3,12 @@
 Taurifier can be used two ways, with identical options through the same normalization/build path:
 
 - **CLI:** `taurifier <targetUrl> [outputDirectory] [options]` (from a clone: `node lib/cli.js ...` is the developer shortcut).
-- **Programmatic:** `buildNativefierApp(options)` from the package entry point (async), plus the legacy callback-style default export for compatibility with very old callers.
+- **Programmatic:** `buildTaurifierApp(options)` from the package entry point (async), plus the legacy callback-style default export for compatibility with very old callers.
 
 ```ts
-import { buildNativefierApp } from 'taurifier';
+import { buildTaurifierApp } from 'taurifier';
 
-const appPath = await buildNativefierApp({
+const appPath = await buildTaurifierApp({
   targetUrl: 'https://example.com',
   name: 'Example',
   tray: 'true',
@@ -38,7 +38,6 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 - `internalUrls` — regex of URLs considered internal (default: same base domain). Login pages (including Google and Cloudflare challenge domains) always stay in-app.
 - `strictInternalUrls` — exact-URL internal matching only.
 - `blockExternalUrls` — block external navigation instead of opening the system browser.
-- `systemBrowserAuth` (default `true`) — route Google sign-in (`accounts.google.*`) to the default browser; set `false` to keep it in-app.
 - `basicAuthUsername` / `basicAuthPassword` — HTTP basic auth for the initial load context (credentials are baked into the generated app; never share such builds).
 - `proxy` — single proxy URL; `proxyRules` — Chromium-style proxy rules.
 
@@ -48,15 +47,15 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 - `lang` — locale passed to the webview.
 - `clearCache` — clear browsing data on startup.
 - `diskCacheSize` — webview disk cache size (Windows browser arg).
-- `downloadsEnabled` (default `false`) — app-managed downloads, saved silently to the system Downloads folder. The download *directory* is a template-level runtime setting in templates that expose one.
-- `saveAs` (default `false`) — prompt with a save dialog per download (starting in the system Downloads folder). Has effect with `downloadsEnabled`.
+- `fileDownloadOptions` — presence enables app-managed downloads, saved silently to the system Downloads folder; `{ "saveAs": true }` prompts per download. Omit entirely to disable downloads.
 - `enableEs3Apis` — force WebGL 2.0 activation (browser arg).
 - `disableGpu`, `ignoreGpuBlacklist`, `ignoreCertificate`, `insecure` — browser-args pass-throughs (Windows/WebView2 surface; ignored where the platform webview has no equivalent).
 
-### Templates
+### Frameworks & recipes
 
-- `appTemplate` — full path or name (searched in package templates, cwd templates, sibling templates repo, shared cache, then pulled from the templates repo). Default: bundled Svelte template.
-- `installerTemplate` — full path or name under a templates `installer/` dir (e.g. `helix-modernxp`). Default: bundled generic `stock` installer template. A template's paired `installer/` directory applies when its app template provides one.
+- `framework` — frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The Rust core is always the bundled scripted core; installers are the stock Tauri v2 bundle installers.
+- `catalogue` (alias `catalog`) — catalogue profile id (taurifier-catalog): supplies target URL, name, options and remote injects; explicit args override. CLI: `taurifier --catalogue "<app>"`. Programmatic (the primary path for catalogue apps): `await buildTaurifierApp({ catalogue: 'lewdzone' })` — profiles are plain `RawOptions`-shaped objects merged by `getOptions`, identical for CLI and API callers.
+- `optionsFile` — JSON file of option values merged under explicit CLI args.
 - `bundleTargets` — comma-separated Tauri bundle targets; `skipBundle` — binary only; `installMode` — NSIS `currentUser`/`perMachine`; `signingIdentity` — macOS codesigning identity.
 
 ### Global shortcuts
@@ -65,12 +64,12 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 
 ## Removed Nativefier options
 
-Removed outright (no compatibility shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`, `--user-agent-honest`, `--extension`, `--browserwindow-options`, `--file-download-options`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`.
+Removed outright (no compatibility shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`, `--user-agent-honest`, `--extension`, `--browserwindow-options`, `--downloads-enabled`/`--save-as`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`, `--basic-auth-username`/`--basic-auth-password`, `--app-template`, `--installer-template`.
 
 | Removed | Replacement |
 |---|---|
 | `--browserwindow-options` | `--tauri-options` |
-| `--file-download-options` | `--downloads-enabled` + `--save-as` |
+| `--downloads-enabled` + `--save-as` | `--file-download-options <json>` (e.g. `{"saveAs":true}`) |
 | `--user-agent` / `--user-agent-honest` | None — the native webview serves the correct platform UA by construction |
 | `--widevine` | Platform webview CDM support (WebView2/WKWebView native DRM) |
 | `--extension` | No unpacked-extension loading in Tauri/WebView2 (a future `--browser-extensions` toggle covers the Windows capability flag only) |
@@ -78,8 +77,8 @@ Removed outright (no compatibility shims): `--electron-version`, `--widevine`, `
 
 ## Template contract
 
-A template is any Tauri v2 project. The builder copies it to a scratch workspace, then writes `src-tauri/nativefier-options.json` (the normalized options above, camelCase) and `src-tauri/src/generated_inject.rs` (`INJECT_SCRIPT` raw string), stamps `tauri.conf.json` (productName/version/identifier, installer mode/signing, installer template/hooks/images wiring, then your `tauriOptions` merge), generates icons from the resolved source icon, and builds. Your Rust opts in by reading those files; templates that don't consume them still build. Templates should be modular: shared helpers for shared logic and per-OS modules under `platform/{windows,macos,linux}`.
+The builder copies its canonical Rust core to a scratch workspace, stamps the `--framework` frontend scaffold, then writes `src-tauri/taurifier-options.json` (the normalized options above, camelCase) and `src-tauri/src/generated_inject.rs` (`INJECT_SCRIPT` raw string), stamps `tauri.conf.json` (productName/version/identifier, installer mode/signing, deep-link/updater plugin config, then your `tauriOptions` merge) and arg-gated capabilities, generates icons from the resolved source icon, and builds. The generated app is yours to redesign afterwards. Runtime code is modular: shared helpers for shared logic and per-OS modules under `platform/{windows,macos,linux}`.
 
 ## Return value & errors
 
-`buildNativefierApp` resolves to the output directory path containing the binary and bundles. It rejects on: missing/invalid template, missing Rust toolchain bootstrap failure, unsupported platform, existing output without `--overwrite`, and any child-process failure (npm/tauri/cargo output tail included in the error). The CLI exits `1` on build failure. Nothing is returned silently on partial output — an empty result is an error.
+`buildTaurifierApp` resolves to the output directory path containing the binary and bundles. It rejects on: missing framework scaffold, missing Rust toolchain bootstrap failure, unsupported platform, existing output without `--overwrite`, and any child-process failure (npm/tauri/cargo output tail included in the error). The CLI exits `1` on build failure. Nothing is returned silently on partial output — an empty result is an error.

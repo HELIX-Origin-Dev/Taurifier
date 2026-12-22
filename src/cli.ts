@@ -12,7 +12,7 @@ import {
   isArgFormatInvalid,
 } from './helpers/helpers';
 import { supportedArchs, supportedPlatforms } from './infer/inferOs';
-import { buildNativefierApp } from './main';
+import { buildTaurifierApp } from './main';
 import { RawOptions } from '../shared/src/options/model';
 import { parseJson } from './utils/parseUtils';
 
@@ -44,7 +44,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
     )
     .example(
       'for more examples and help...',
-      'See https://github.com/nativefier/nativefier/blob/master/CATALOG.md',
+      'See https://github.com/HELIX-Origin-Dev/taurifier/blob/main/CATALOG.md',
     )
     .positional('targetUrl', {
       description: 'the URL that you wish to turn into a native app',
@@ -52,7 +52,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
     })
     .positional('outputDirectory', {
       defaultDescription:
-        'defaults to the current directory, or env. var. NATIVEFIER_APPS_DIR if set',
+        'defaults to the current directory, or env. var. TAURIFIER_APPS_DIR if set',
       description: 'the directory to generate the app in',
       normalize: true,
       type: 'string',
@@ -67,7 +67,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
     })
     .option('global-shortcuts', {
       description:
-        'define global keyboard shortcuts via a JSON file; See https://github.com/nativefier/nativefier/blob/master/API.md#global-shortcuts',
+        'define global keyboard shortcuts via a JSON file; See https://github.com/HELIX-Origin-Dev/taurifier/blob/main/API.md#global-shortcuts',
       normalize: true,
       type: 'string',
     })
@@ -105,7 +105,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
     .option('portable', {
       default: false,
       description:
-        'make the app store its user data in the app folder; WARNING: see https://github.com/nativefier/nativefier/blob/master/API.md#portable for security risks',
+        'make the app store its user data in the app folder; WARNING: see https://github.com/HELIX-Origin-Dev/taurifier/blob/main/API.md#portable for security risks',
       type: 'boolean',
     })
     .option('identifier', {
@@ -124,11 +124,6 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
         'build only the app binary, without creating platform installers/bundles',
       type: 'boolean',
     })
-    .option('installer-template', {
-      description:
-        'custom installer template to use (full path, or a name under templates/installer/, e.g. helix-modernxp); defaults to the bundled generic stock installer template',
-      type: 'string',
-    })
     .option('install-mode', {
       choices: ['currentUser', 'perMachine'],
       description:
@@ -140,9 +135,29 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
         '(macOS) code-signing identity for the app bundle; see Tauri bundle.macOS.signingIdentity',
       type: 'string',
     })
-    .option('app-template', {
+    .option('catalogue', {
+      alias: 'catalog',
       description:
-        'custom Tauri v2 app template to build from instead of the bundled default: a full path, or a template name (searched in the templates dir, else pulled from the templates repo); templates are opt-in',
+        'build from a catalogue profile id (taurifier-catalog): the profile supplies the target URL, name, options and injects; explicit CLI args override profile values',
+      type: 'string',
+    })
+    .option('options-file', {
+      description:
+        'JSON file of option values (camelCase keys, optionally wrapped in { "options": {...} }); merged under explicit CLI args',
+      normalize: true,
+      type: 'string',
+    })
+    .option('framework', {
+      choices: ['vanilla', 'svelte', 'react', 'vue'],
+      defaultDescription: 'vanilla (Tauri v2 default)',
+      description:
+        'frontend framework scaffold for the generated app workspace (default is the Tauri v2 default vanilla scaffold; edit the generated app freely afterwards); installers are the stock Tauri v2 bundle installers',
+      type: 'string',
+    })
+    .option('template', {
+      description:
+        'path to a user-provided app template directory (containing src-tauri/ plus your frontend); replaces the bundled Taurifier template + framework scaffold — the builder still stamps options, injects, icon and tauri.conf into it, and the template MUST build on Taurifier runtime methods for Taurifier features (customize/improve them, do not replace them)',
+      string: true,
       type: 'string',
     })
     .group(
@@ -156,10 +171,11 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
         'identifier',
         'bundle-targets',
         'skip-bundle',
-        'installer-template',
+        'catalogue',
+        'options-file',
+        'framework',
         'install-mode',
         'signing-identity',
-        'app-template',
         'portable',
       ],
       decorateYargOptionGroup('App Creation Options'),
@@ -175,9 +191,15 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
         "set the app background color, for better integration while the app is loading. Example value: '#2e2c29'",
       type: 'string',
     })
+    .option('theme', {
+      choices: ['dark', 'light', 'system'],
+      description:
+        'window color theme (dark / light / follow system); replaces the old darwin-dark-mode flag',
+      type: 'string',
+    })
     .option('bookmarks-menu', {
       description:
-        'create a bookmarks menu (via JSON file); See https://github.com/nativefier/nativefier/blob/master/API.md#bookmarks-menu',
+        'create a bookmarks menu (via JSON file); See https://github.com/HELIX-Origin-Dev/taurifier/blob/main/API.md#bookmarks-menu',
       normalize: true,
       type: 'string',
     })
@@ -280,6 +302,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       [
         'always-on-top',
         'background-color',
+        'theme',
         'bookmarks-menu',
         'tauri-options',
         'disable-context-menu',
@@ -304,23 +327,28 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       decorateYargOptionGroup('App Window Options'),
     )
     // Internal Browser Options
-    .option('downloads-enabled', {
-      default: false,
+    .option('file-download-options', {
       description:
-        'enable app-managed downloads (bare --downloads-enabled means true; --downloads-enabled=false or --no-downloads-enabled disables); downloads save silently to the system Downloads folder unless --save-as prompts',
-      type: 'boolean',
-    })
-    .option('save-as', {
-      default: false,
-      description:
-        'prompt with a save dialog before each download (bare --save-as means true; --save-as=false or --no-save-as disables); pair with --downloads-enabled',
-      type: 'boolean',
+        'enable app-managed downloads with JSON options, e.g. --file-download-options \'{"saveAs":true}\' (saveAs prompts per download; omit saveAs to save silently to the system Downloads folder; omit the option entirely to disable downloads)',
+      type: 'string',
     })
     .option('inject', {
       description:
         'path to a CSS/JS file to be injected; pass multiple times to inject multiple files',
       string: true,
       type: 'array',
+    })
+    .option('adguard', {
+      description:
+        'path to an ad-filter rules file layered over the built-in adblock engine lists (EasyList + EasyPrivacy + HELIX supplement); pass multiple times. Passing any file also enables the engine',
+      string: true,
+      type: 'array',
+    })
+    .option('adguard-enabled', {
+      default: false,
+      description:
+        'enable the built-in adblock engine (bundled EasyList + EasyPrivacy + HELIX supplement) with no extra rule files',
+      type: 'boolean',
     })
     .option('lang', {
       defaultDescription: 'os language at runtime of the app',
@@ -329,7 +357,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       type: 'string',
     })
     .group(
-      ['downloads-enabled', 'save-as', 'inject', 'lang'],
+      ['file-download-options', 'inject', 'adguard', 'lang'],
       decorateYargOptionGroup('Internal Browser Options'),
     )
     // Internal Browser Cache Options
@@ -364,10 +392,16 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       description: 'disable domain-based matching on internal URLs',
       type: 'boolean',
     })
-    .option('system-browser-auth', {
-      default: true,
+    .option('browser-extensions', {
       description:
-        'open Google sign-in (accounts.google.*) in the default system browser instead of inside the app: Google blocks sign-in inside embedded webviews by policy ("This browser or app may not be secure"), even with a clean Chrome UA. Pass --no-system-browser-auth to keep Google sign-in in-app',
+        'path to an unpacked browser extension directory (repeatable); best-effort on Windows/WebView2 via --load-extension, ignored elsewhere — system webviews cannot load Chrome extensions generally',
+      string: true,
+      type: 'array',
+    })
+    .option('cloudflare', {
+      default: false,
+      description:
+        'keep Cloudflare challenge/Turnstile/access flows in-app (challenge and Access domains treated as internal; cookies preserved by the webview). Does not bypass challenges — genuine native-webview behavior only',
       type: 'boolean',
     })
     .option('proxy', {
@@ -385,24 +419,12 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
         'block-external-urls',
         'internal-urls',
         'strict-internal-urls',
-        'system-browser-auth',
+        'browser-extensions',
+        'cloudflare',
         'proxy',
         'proxy-rules',
       ],
       decorateYargOptionGroup('URL Handling Options'),
-    )
-    // Auth Options
-    .option('basic-auth-password', {
-      description: 'basic http(s) auth password',
-      type: 'string',
-    })
-    .option('basic-auth-username', {
-      description: 'basic http(s) auth username',
-      type: 'string',
-    })
-    .group(
-      ['basic-auth-password', 'basic-auth-username'],
-      decorateYargOptionGroup('Auth Options'),
     )
     // Graphics Options
     .option('disable-gpu', {
@@ -485,6 +507,32 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       ],
       decorateYargOptionGroup('Platform-Specific Options'),
     )
+    // Integration Options
+    .option('protocol', {
+      description:
+        'deep-link URL scheme(s) to register for this app, comma-separated (e.g. --protocol myapp,web+myapp). Incoming links open in the app window via the Tauri deep-link plugin',
+      type: 'string',
+    })
+    .option('autostart', {
+      default: false,
+      description:
+        'launch the app automatically at user login (Tauri autostart plugin)',
+      type: 'boolean',
+    })
+    .option('updater', {
+      coerce: parseJson,
+      description:
+        'enable the Tauri updater with a JSON config, e.g. --updater \'{"endpoints":["https://example.com/latest.json"],"pubkey":"..."}\' (stamped into tauri.conf.json plugins.updater; bundle updater artifacts are created)',
+    })
+    .option('discord-rpc', {
+      description:
+        'enable Discord Rich Presence with the given Discord application client id (presence shows the app name + target URL)',
+      type: 'string',
+    })
+    .group(
+      ['protocol', 'autostart', 'updater', 'discord-rpc'],
+      decorateYargOptionGroup('Integration Options'),
+    )
     // Debug Options
     .option('crash-reporter', {
       description: 'remote server URL to send crash reports',
@@ -529,7 +577,7 @@ export function parseArgs(args: yargs.Argv<RawOptions>): RawOptions {
   parsed.out = parsed._.length > 1 ? (parsed._[1] as string) : undefined;
 
   if (!parsed.targetUrl) {
-    throw new Error('ERROR: Nativefier must be called with a targetUrl.\n');
+    throw new Error('ERROR: Taurifier must be called with a targetUrl.\n');
   }
 
   parsed.noOverwrite = parsed['no-overwrite'] = !parsed.overwrite;
@@ -556,7 +604,7 @@ function sanitizeArgs(argv: string[]): string[] {
   argv.forEach((arg) => {
     if (isArgFormatInvalid(arg)) {
       throw new Error(
-        `Invalid argument passed: ${arg} .\nNativefier supports short options (like "-n") and long options (like "--name"), all lowercase. Run "nativefier --help" for help.\nAborting`,
+        `Invalid argument passed: ${arg} .\nTaurifier supports short options (like "-n") and long options (like "--name"), all lowercase. Run "taurifier --help" for help.\nAborting`,
       );
     }
     const isLastArg = sanitizedArgs.length + 1 === argv.length;
@@ -606,7 +654,7 @@ if (require.main === module) {
 
   if (options.verbose) {
     log.setLevel('trace');
-    debug.enable('nativefier:*');
+    debug.enable('taurifier:*');
 
     log.debug(
       'Running in verbose mode! This will produce a mountain of logs and',
@@ -620,11 +668,11 @@ if (require.main === module) {
 
   checkInternet();
 
-  if (!options.out && process.env.NATIVEFIER_APPS_DIR) {
-    options.out = process.env.NATIVEFIER_APPS_DIR;
+  if (!options.out && process.env.TAURIFIER_APPS_DIR) {
+    options.out = process.env.TAURIFIER_APPS_DIR;
   }
 
-  buildNativefierApp(options).catch((error) => {
+  buildTaurifierApp(options).catch((error) => {
     log.error('Error during build. Run with --verbose for details.', error);
     process.exit(1);
   });

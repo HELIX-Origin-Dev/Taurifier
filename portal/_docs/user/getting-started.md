@@ -55,9 +55,9 @@ Icon resolution order: your `--icon` source image → the icons catalogue (`taur
 - Developers: read the [architecture guide](/developer/architecture/) and use Taurifier as a library:
 
 ```ts
-import { buildNativefierApp } from 'taurifier';
+import { buildTaurifierApp } from 'taurifier';
 
-await buildNativefierApp({
+await buildTaurifierApp({
   targetUrl: 'https://example.com',
   name: 'Example',
 });

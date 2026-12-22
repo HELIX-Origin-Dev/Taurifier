@@ -13,6 +13,8 @@ export const supportedPlatforms = [
   'osx',
   'win32',
   'windows',
+  'android',
+  'ios',
 ];
 
 export function inferPlatform(): string {

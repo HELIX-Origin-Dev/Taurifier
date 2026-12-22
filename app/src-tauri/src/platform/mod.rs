@@ -34,3 +34,19 @@ pub fn apply_browser_args<'a, R: tauri::Runtime, M: Manager<R>>(
         builder
     }
 }
+
+/// Apply the macOS title-bar style (`--title-bar-style`); no-op elsewhere.
+pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
+    builder: WebviewWindowBuilder<'a, R, M>,
+    style: Option<&str>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    #[cfg(target_os = "macos")]
+    {
+        macos::apply_title_bar_style(builder, style)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = style;
+        builder
+    }
+}

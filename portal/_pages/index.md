@@ -51,12 +51,12 @@ flowchart LR
 
 ## Status
 
-Taurifier is not yet published as a package release — install it from a clone of the repository (see [Getting Started](/user/getting-started/)). See the repository `CHANGELOG.md` for the full Nativefier-to-Taurifier history and `ROADMAP.md` for the plan.
+Taurifier is not yet published as a package release — install it from a clone of the repository (see [Getting Started](/user/getting-started/)). See the repository `CHANGELOG.md` for the full Taurifier-to-Taurifier history and `ROADMAP.md` for the plan.
 
 ## Quick Navigation
 
 - **[Getting Started](/user/getting-started/)** — Install Taurifier from source, wrap your first website, and understand what a build produces.
-- **[CLI Reference](/user/cli-reference/)** — Every option, with Tauri-era additions and what replaced removed Nativefier options.
+- **[CLI Reference](/user/cli-reference/)** — Every option, with Tauri-era additions and what replaced removed Taurifier options.
 - **[Templates](/user/templates/)** — Opt-in app and installer templates, premade per-site templates, and writing your own.
 - **[Troubleshooting](/user/troubleshooting/)** — Slow first builds, toolchain bootstrap, icons, sign-in, and clipping fixes.
 - **[Architecture](/developer/architecture/)** — How Taurifier turns a URL into a Tauri app: pipeline, template contract, and caches.

@@ -5,14 +5,15 @@ import { AppOptions, RawOptions } from '../../shared/src/options/model';
 
 let asyncConfigMock: jest.SpyInstance;
 const mockedAsyncConfig: AppOptions = {
-  nativefier: {
+  taurifier: {
     accessibilityPrompt: false,
+    adguardEnabled: false,
     alwaysOnTop: false,
+    autostart: false,
     backgroundColor: undefined,
-    basicAuthPassword: undefined,
-    basicAuthUsername: undefined,
     blockExternalUrls: false,
     bookmarksMenu: undefined,
+    cloudflare: false,
     bounce: false,
     clearCache: false,
     counter: false,
@@ -21,8 +22,7 @@ const mockedAsyncConfig: AppOptions = {
     disableDevTools: false,
     disableGpu: false,
     diskCacheSize: undefined,
-    downloadsEnabled: false,
-    saveAs: false,
+    fileDownloadOptions: undefined,
     enableEs3Apis: false,
     fastQuit: true,
     fullScreen: false,
@@ -39,13 +39,12 @@ const mockedAsyncConfig: AppOptions = {
     minWidth: undefined,
     minHeight: undefined,
     maxWidth: undefined,
-    nativefierVersion: '1.0.0',
+    taurifierVersion: '1.0.0',
     processEnvs: undefined,
     proxyRules: undefined,
     showMenuBar: false,
     singleInstance: false,
     strictInternalUrls: false,
-    systemBrowserAuth: true,
     titleBarStyle: undefined,
     tray: 'false',
     verbose: false,
@@ -77,7 +76,7 @@ test('it should call the async config', async () => {
   expect(asyncConfigMock).toHaveBeenCalledWith(
     expect.objectContaining({
       packager: expect.anything() as AppOptions['packager'],
-      nativefier: expect.anything() as AppOptions['nativefier'],
+      taurifier: expect.anything() as AppOptions['taurifier'],
     }),
   );
   expect(result.packager.targetUrl).toEqual(params.targetUrl);
@@ -91,12 +90,12 @@ test('it should set the accessibility prompt option to true by default', async (
   const result = await getOptions(params);
   expect(asyncConfigMock).toHaveBeenCalledWith(
     expect.objectContaining({
-      nativefier: expect.objectContaining({
+      taurifier: expect.objectContaining({
         accessibilityPrompt: true,
-      }) as AppOptions['nativefier'],
+      }) as AppOptions['taurifier'],
     }),
   );
-  expect(result.nativefier.accessibilityPrompt).toEqual(true);
+  expect(result.taurifier.accessibilityPrompt).toEqual(true);
 });
 
 test.each([

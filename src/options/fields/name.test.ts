@@ -1,15 +1,9 @@
-import * as log from 'loglevel';
-
 import { name } from './name';
 import { DEFAULT_APP_NAME } from '../../constants';
-import { inferTitle } from '../../infer/inferTitle';
 import { sanitizeFilename } from '../../utils/sanitizeFilename';
 
-jest.mock('./../../infer/inferTitle');
 jest.mock('./../../utils/sanitizeFilename');
-jest.mock('loglevel');
 
-const inferTitleMockedResult = 'mock name';
 const NAME_PARAMS_PROVIDED = {
   packager: {
     name: 'appname',
@@ -17,7 +11,7 @@ const NAME_PARAMS_PROVIDED = {
     platform: 'linux',
   },
 };
-const NAME_PARAMS_NEEDS_INFER = {
+const NAME_PARAMS_NEEDS_HOST = {
   packager: {
     targetUrl: 'https://google.com',
     platform: 'mac',
@@ -29,82 +23,36 @@ beforeAll(() => {
   );
 });
 
-describe('well formed name parameters', () => {
-  test('it should not call inferTitle', async () => {
+describe('app name resolution', () => {
+  test('explicit --name wins over the site host', async () => {
     const result = await name(NAME_PARAMS_PROVIDED);
-
-    expect(inferTitle).toHaveBeenCalledTimes(0);
     expect(result).toBe(NAME_PARAMS_PROVIDED.packager.name);
+  });
+
+  test('defaults to the site host name when --name is not provided', async () => {
+    const result = await name(NAME_PARAMS_NEEDS_HOST);
+    expect(result).toBe('Google');
+  });
+
+  test('defaults to the site host name when --name is empty', async () => {
+    const result = await name({
+      packager: { name: '', targetUrl: 'https://www.youtube.com/watch', platform: 'mac' },
+    });
+    expect(result).toBe('Youtube');
+  });
+
+  test('falls back to the generic default only when the URL has no host', async () => {
+    const result = await name({
+      packager: { targetUrl: 'some url', platform: 'whatever' },
+    });
+    expect(result).toBe(DEFAULT_APP_NAME);
   });
 
   test('it should call sanitize filename', async () => {
     const result = await name(NAME_PARAMS_PROVIDED);
-
     expect(sanitizeFilename).toHaveBeenCalledWith(
       NAME_PARAMS_PROVIDED.packager.platform,
       result,
     );
-  });
-});
-
-describe('bad name parameters', () => {
-  beforeEach(() => {
-    (inferTitle as jest.Mock).mockResolvedValue(inferTitleMockedResult);
-  });
-
-  const params = { packager: { targetUrl: 'some url', platform: 'whatever' } };
-  test('it should call inferTitle when the name is undefined', async () => {
-    await name(params);
-    expect(inferTitle).toHaveBeenCalledWith(params.packager.targetUrl);
-  });
-
-  test('it should call inferTitle when the name is an empty string', async () => {
-    const testParams = {
-      ...params,
-      name: '',
-    };
-
-    await name(testParams);
-    expect(inferTitle).toHaveBeenCalledWith(params.packager.targetUrl);
-  });
-
-  test('it should call sanitize filename', async () => {
-    const result = await name(params);
-    expect(sanitizeFilename).toHaveBeenCalledWith(
-      params.packager.platform,
-      result,
-    );
-  });
-});
-
-describe('handling inferTitle results', () => {
-  test('it should return the result from inferTitle', async () => {
-    const result = await name(NAME_PARAMS_NEEDS_INFER);
-
-    expect(result).toEqual(inferTitleMockedResult);
-    expect(inferTitle).toHaveBeenCalledWith(
-      NAME_PARAMS_NEEDS_INFER.packager.targetUrl,
-    );
-  });
-
-  test('it should return the default app name when the returned pageTitle is falsey', async () => {
-    (inferTitle as jest.Mock).mockResolvedValue(null);
-    const result = await name(NAME_PARAMS_NEEDS_INFER);
-
-    expect(result).toEqual(DEFAULT_APP_NAME);
-    expect(inferTitle).toHaveBeenCalledWith(
-      NAME_PARAMS_NEEDS_INFER.packager.targetUrl,
-    );
-  });
-
-  test('it should return the default app name when inferTitle rejects', async () => {
-    (inferTitle as jest.Mock).mockRejectedValue('some error');
-    const result = await name(NAME_PARAMS_NEEDS_INFER);
-
-    expect(result).toEqual(DEFAULT_APP_NAME);
-    expect(inferTitle).toHaveBeenCalledWith(
-      NAME_PARAMS_NEEDS_INFER.packager.targetUrl,
-    );
-    expect(log.warn).toHaveBeenCalledTimes(1); // eslint-disable-line @typescript-eslint/unbound-method
   });
 });

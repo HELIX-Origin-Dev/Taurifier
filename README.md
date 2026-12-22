@@ -8,6 +8,7 @@
 # Taurifier
 
 <p>
+  <a href="https://github.com/HELIX-Origin-Dev/taurifier/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
   <a href="https://taurifier.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
 </p>
@@ -36,15 +37,16 @@ taurifier 'https://web.whatsapp.com'
 # developers can equivalently run: node lib/cli.js 'https://web.whatsapp.com'
 ```
 
-Taurifier infers the app name and icon (your `--icon` → icons catalogue → site favicon), then builds installers (MSI + NSIS on Windows, DMG/`.app` on macOS, DEB/AppImage/RPM on Linux) plus the raw binary into `<output>/<Name>-tauri/`. There are **no Docker or Snap builds of Taurifier** — the clone above is the supported install path.
+Taurifier infers the app name (your `--name`, else the site host) and icon (your `--icon` override wins; otherwise the icon engine discovers the site's icon live from the icons repo's definitions, falling back to provider search and finally the bundled Taurifier icon), then builds installers (MSI + NSIS on Windows, DMG/`.app` on macOS, DEB/AppImage/RPM on Linux) plus the raw binary into `<output>/<Name>-tauri/`. There are **no Docker or Snap builds of Taurifier** — the clone above is the supported install path.
 
 ## Features
 
 - Same CLI syntax as Nativefier: `taurifier <targetUrl> [outputDirectory] [options]`
 - Tray, menus, window sizing/position, single-instance, zoom, inject CSS/JS (`--inject`)
-- Opt-in **app templates** (`--app-template`) and **installer templates** (`--installer-template`): bundled Svelte default app template and generic `stock` installer template; premade per-site templates and the shared `helix-modernxp` installer by name/path
-- Internal/external URL routing, Google sign-in hand-off (`--system-browser-auth`), proxy support, downloads (`--downloads-enabled`, `--save-as`)
-- Programmatic API with full parity: `buildNativefierApp(options)` (legacy callback style also exported)
+- **Framework choice** (`--framework`: vanilla default, svelte, react, vue) for the generated app workspace — generate, then redesign freely; stock Tauri installers by default
+- **Catalogue profiles** (`--catalogue <app>`): premade per-site options + inject fixes from the separate catalogue repo, via CLI or the programmatic API
+- Internal/external URL routing (`--internal-urls` opt-in per site), proxy support, downloads (`--file-download-options`), deep links (`--protocol`), autostart, updater, Discord Rich Presence
+- Programmatic API with full parity: `buildTaurifierApp(options)` (legacy callback style also exported)
 
 Removed Nativefier options (Electron-era) and their replacements are listed in the [CLI reference](https://taurifier.helix-origin.club/user/cli-reference/). Notably, `--user-agent` is gone by design: the native webview serves the correct platform user agent, and overriding it breaks site trust checks.
 
@@ -54,8 +56,11 @@ Removed Nativefier options (Electron-era) and their replacements are listed in t
 # Basic wrap with a name and tray
 taurifier https://example.com --name Example --tray true
 
-# Downloads with a save prompt, custom template + installer by name
-taurifier https://lewdzone.com --app-template lewdzone --installer-template helix-modernxp --downloads-enabled --save-as
+# Build from a catalogue profile (options + site fixes included)
+taurifier --catalogue youtube-music
+
+# Downloads with a save prompt, React frontend scaffold
+taurifier https://example.com --framework react --file-download-options '{"saveAs":true}'
 
 # Binary only, no installers (fast iteration)
 taurifier https://example.com --skip-bundle
@@ -63,7 +68,7 @@ taurifier https://example.com --skip-bundle
 
 ## See it in action
 
-![Walkthrough animation](.github/nativefier-walkthrough.gif)
+![Walkthrough animation](.github/taurifier-walkthrough.gif)
 
 ![Example of a wrapped app in the macOS dock](.github/dock-screenshot.png)
 

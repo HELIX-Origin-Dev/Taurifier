@@ -1,7 +1,20 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Local shell page permissions. Remote (wrapped-site) content receives no Tauri IPC capabilities.",
+  "description": "Local shell page permissions (beneficial plugins included out of the box; the builder stamps autostart/deep-link/updater permissions per args). Remote (wrapped-site) content receives no Tauri IPC capabilities.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "sql:default",
+    "dialog:default",
+    "fs:default",
+    "fs:write-all",
+    "fs:allow-open",
+    "fs:allow-stat",
+    "fs:allow-exists",
+    "http:default",
+    "notification:default",
+    "clipboard-manager:default",
+    "window-state:default"
+  ]
 }

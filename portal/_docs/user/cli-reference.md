@@ -15,51 +15,60 @@ Usage: `taurifier <targetUrl> [outputDirectory] [options]`. The syntax is unchan
 | Option | What it does |
 |---|---|
 | `-a, --arch` | CPU architecture to build for (kept from Nativefier) |
-| `-p, --platform` | `win32` / `darwin` / `linux` (mobile targets are a follow-up) |
-| `-n, --name` | App name (inferred from the page title when omitted) |
-| `-i, --icon` | Source icon image (`.png` preferred; `.ico` accepted on Windows) |
+| `-p, --platform` | `win32` / `darwin` / `linux` / `android` / `ios` (unspecified = host OS+arch; iOS builds require a macOS host, Android builds require the Android SDK/NDK) |
+| `-n, --name` | App name (defaults to the site host name when omitted; never named after Taurifier) |
+| `-i, --icon` | Override icon image (`.png` preferred; `.ico` accepted). When omitted, the icon engine discovers the site's icon live, falling back to the bundled Taurifier icon |
 | `--identifier` | Reverse-domain app id (e.g. `com.example.myapp`); stable across rebuilds so upgrades keep app data. Generated from name+URL by default |
 | `--overwrite` / `--no-overwrite` | Replace the output folder if it exists |
 | `--portable` | Keep app data in the app folder (warning: shared builds leak logins) |
-| `--bundle-targets` | Comma-separated bundle targets (e.g. `nsis,msi`; `dmg,app`; `deb,appimage,rpm`) |
-| `--skip-bundle` | Build only the app binary, no installers |
+| `--bundle-targets` | Comma-separated bundle targets (e.g. `nsis,msi`; `dmg,app`; `deb,appimage,rpm`; desktop only) |
+| `--skip-bundle` | Build only the app binary, no installers (desktop only) |
 | `--install-mode` | NSIS scope: `currentUser` or `perMachine` |
 | `--signing-identity` | macOS code-signing identity |
 | `--global-shortcuts` | JSON file of global keyboard shortcuts |
 
-### Templates (opt-in)
+### Frameworks & catalogue
 
 | Option | What it does |
 |---|---|
-| `--app-template` | App template: full path, or a name resolved via templates dirs/cache/templates repo. Default: bundled Svelte template |
-| `--installer-template` | Installer template: full path or name (e.g. `helix-modernxp`). Default: bundled generic `stock` installer template |
+| `--framework` | Frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The generated app is yours to redesign afterwards |
+| `--catalogue <app>` (alias `--catalog`) | Build from a catalogue profile (taurifier-catalog): supplies target URL, name, options and remote injects; explicit args override. Programmatic: `buildTaurifierApp({ catalogue: '<app>' })` |
+| `--options-file <path>` | JSON file of option values merged under explicit CLI args |
 
 See the [templates guide](/user/templates/).
 
 ### Window
 
-`--width`, `--height`, `--min-width`, `--min-height`, `--max-width`, `--max-height`, `-x`, `-y`, `--maximize`, `--full-screen`, `--always-on-top`, `--hide-window-frame`, `-m/--show-menu-bar`, `--background-color`, `--tray` (`true`/`false`/`start-in-tray`), `--single-instance`, `--disable-context-menu`, `--disable-dev-tools`, `--zoom`, `--title-bar-style` (hidden/hiddenInset), `--counter`, `--bounce`, `-f/--fast-quit`, `--bookmarks-menu`, `--process-envs`, and `--tauri-options` (a JSON object merged into the generated `tauri.conf.json` — the escape hatch replacing the old `--browserwindow-options`).
+`--width`, `--height`, `--min-width`, `--min-height`, `--max-width`, `--max-height`, `-x`, `-y`, `--maximize`, `--full-screen`, `--always-on-top`, `--hide-window-frame`, `-m/--show-menu-bar`, `--background-color`, `--theme` (`dark`/`light`/`system` — replaces the old darwin-dark-mode flag), `--tray` (`true`/`false`/`start-in-tray`), `--single-instance`, `--disable-context-menu`, `--disable-dev-tools`, `--zoom`, `--title-bar-style` (hidden/hiddenInset), `--counter`, `--bounce`, `-f/--fast-quit`, `--bookmarks-menu`, `--process-envs`, and `--tauri-options` (a JSON object merged into the generated `tauri.conf.json` — the escape hatch replacing the old `--browserwindow-options`).
 
 ### URL handling & auth
 
-- `--internal-urls <regex>` — URLs considered "internal" (stay in-app). Default: same base domain as the target.
+- `--internal-urls <regex>` — URLs considered "internal" (stay in-app). Default: same registrable domain as the target, plus built-in login/auth page patterns. This is the per-site opt-in for cross-domain auth flows — catalogue profiles use it where needed instead of baked-in site patterns.
 - `--strict-internal-urls` — exact-URL internal matching only.
 - `--block-external-urls` — block external navigation instead of opening the system browser.
-- `--system-browser-auth` (default on) — route Google sign-in (`accounts.google.*`) to the default browser; pass `--no-system-browser-auth` to keep it in-app. Google blocks sign-in inside embedded webviews by policy, though native-webview builds on Windows/macOS/Linux are live-verified per site.
-- `--basic-auth-username` / `--basic-auth-password`
 - `--proxy <url>` — single proxy URL for all traffic.
 - `--proxy-rules <rules>` — Chromium-style proxy rules.
 
+### Integration
+
+- `--protocol <schemes>` — deep-link URL scheme(s) to register (comma-separated); incoming links open in the app window.
+- `--autostart` — launch at user login.
+- `--updater <json>` — enable the Tauri updater, e.g. `{"endpoints":["https://example.com/latest.json"],"pubkey":"..."}`; stamped into `tauri.conf.json` with updater artifacts created at bundle time.
+- `--discord-rpc <client-id>` — Discord Rich Presence showing the app name + target URL.
+
 ### Browser behavior
 
-- `--inject <file>` (repeatable) — CSS/JS injected into every page
+- `--inject <file>` (repeatable) — CSS/JS injected into every page. This is the Nativefier delivery model: custom JS injects provide extra features; UI updates are userstyles.
 - `--lang <locale>`
 - `--clear-cache`, `--disk-cache-size`
-- `--downloads-enabled` — app-managed downloads (bare flag = true; `--no-downloads-enabled` disables). Silent save to the system Downloads folder.
-- `--save-as` — prompt with a save dialog per download (bare flag = true; `--save-as=false` disables). Pair with `--downloads-enabled`. The download *directory* itself is a template-level runtime setting in template apps that expose one.
+- `--file-download-options <json>` — presence enables app-managed downloads, saved silently to the system Downloads folder; `{"saveAs":true}` prompts per download. Omit entirely to disable downloads.
 - `--enable-es3-apis` — force WebGL 2.0 activation.
 - `--disable-gpu`, `--ignore-gpu-blacklist`
 - `--ignore-certificate`, `--insecure`
+
+### Debug
+
+`--crash-reporter <url>`, `--verbose`, `--quiet`.
 
 ## Examples
 
@@ -67,14 +76,20 @@ See the [templates guide](/user/templates/).
 # Basic wrap with a name and tray
 taurifier https://example.com --name Example --tray true
 
+# Build from a catalogue profile (options + site fixes included)
+taurifier --catalogue youtube-music
+
 # Internal-only navigation, custom window size, single instance
 taurifier https://chat.example.com --internal-urls '.*chat\.example\.com.*' --width 900 --height 700 --single-instance
 
-# Downloads with a save prompt, custom template + installer by name
-taurifier https://lewdzone.com --app-template lewdzone --installer-template helix-modernxp --downloads-enabled --save-as
+# Downloads with a save prompt, React frontend scaffold
+taurifier https://example.com --framework react --file-download-options '{"saveAs":true}'
 
 # Binary only, no installers (fast iteration)
 taurifier https://example.com --skip-bundle
+
+# Android APK (requires the Android SDK/NDK)
+taurifier https://example.com --platform android --arch arm64
 ```
 
 ## Exit codes
@@ -84,13 +99,16 @@ taurifier https://example.com --skip-bundle
 
 ## Removed Nativefier options and their replacements
 
-Removed options are gone (no compatibility shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`, `--user-agent-honest`, `--extension`, `--browserwindow-options`, `--file-download-options`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`.
+Removed options are gone (no compatibility shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`, `--user-agent-honest`, `--extension`, `--browserwindow-options`, `--downloads-enabled`, `--save-as`, `--basic-auth-username`/`--basic-auth-password`, `--app-template`, `--installer-template`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`.
 
 | Removed | Replacement |
 |---|---|
 | `--browserwindow-options` | `--tauri-options` |
-| `--file-download-options` | `--downloads-enabled` + `--save-as` |
+| `--downloads-enabled` + `--save-as` | `--file-download-options <json>` (e.g. `{"saveAs":true}`) |
 | `--user-agent` / `--user-agent-honest` | None — the native webview serves the correct platform UA by construction |
 | `--widevine` | Platform webview CDM support (WebView2/WKWebView native DRM) |
 | `--extension` | No unpacked-extension loading in Tauri/WebView2 (a future `--browser-extensions` toggle covers the Windows capability flag only) |
+| `--basic-auth-*` | None — system webviews handle auth challenges natively |
+| `--app-template` / `--installer-template` | `--framework` scaffolds + stock Tauri installers; customize the generated workspace |
 | `--upgrade` | Rebuild with the same `--identifier` (profile continuity) |
+| `--darwin-dark-mode-support` | `--theme` |

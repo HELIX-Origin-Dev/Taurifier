@@ -1,8 +1,5 @@
-import * as log from 'loglevel';
-
+import { resolveAppName } from '../../constants';
 import { sanitizeFilename } from '../../utils/sanitizeFilename';
-import { inferTitle } from '../../infer/inferTitle';
-import { DEFAULT_APP_NAME } from '../../constants';
 
 type NameParams = {
   packager: {
@@ -12,25 +9,15 @@ type NameParams = {
   };
 };
 
-async function tryToInferName(targetUrl: string): Promise<string> {
-  try {
-    log.debug('Inferring name for', targetUrl);
-    const pageTitle = await inferTitle(targetUrl);
-    return pageTitle || DEFAULT_APP_NAME;
-  } catch (err: unknown) {
-    log.warn(
-      `Unable to automatically determine app name, falling back to '${DEFAULT_APP_NAME}'.`,
-      err,
-    );
-    return DEFAULT_APP_NAME;
-  }
-}
-
+/**
+ * App name resolution (same as Nativefier): the explicit --name value
+ * wins; otherwise the name defaults to the site host (see
+ * resolveAppName in constants). Nothing is hardcoded per-site.
+ */
 export async function name(options: NameParams): Promise<string> {
-  let name: string | undefined = options.packager.name;
-  if (!name) {
-    name = await tryToInferName(options.packager.targetUrl);
-  }
-
-  return sanitizeFilename(options.packager.platform, name);
+  const resolved = resolveAppName(
+    options.packager.name,
+    options.packager.targetUrl,
+  );
+  return sanitizeFilename(options.packager.platform, resolved);
 }

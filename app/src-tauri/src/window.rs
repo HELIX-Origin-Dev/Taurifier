@@ -3,11 +3,27 @@
 //! Svelte shell is build-time fallback only), with navigation and
 //! new-window (popup) routing via `navigation::NavRules`.
 
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
+
 use tauri::{
-    webview::{NewWindowResponse, WebviewWindow, WebviewWindowBuilder},
+    webview::{DownloadEvent, NewWindowResponse, WebviewWindow, WebviewWindowBuilder},
     AppHandle, Manager, Url, WebviewUrl,
 };
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+
+fn parse_counter(title: &str) -> Option<i64> {
+    let mut digits = String::new();
+    for ch in title.chars() {
+        if ch.is_ascii_digit() {
+            digits.push(ch);
+        } else if !digits.is_empty() {
+            break;
+        }
+    }
+    digits.parse().ok()
+}
 
 use crate::generated_inject;
 use crate::navigation::{NavRules, Route};
@@ -29,7 +45,7 @@ fn build_init_script(options: &Options) -> String {
     let mut script = String::from(generated_inject::INJECT_SCRIPT);
     if let Some(zoom) = options.zoom {
         script.push_str(&format!(
-            "window.__nativefierZoom={zoom};document.addEventListener('DOMContentLoaded',function(){{document.documentElement.style.zoom=window.__nativefierZoom;}});document.addEventListener('keydown',function(e){{if(!e.ctrlKey&&!e.metaKey)return;var z=window.__nativefierZoom||1;if(e.key==='='||e.key==='+')z=Math.min(5,z+0.1);else if(e.key==='-')z=Math.max(0.1,z-0.1);else if(e.key==='0')z=1;else return;window.__nativefierZoom=Math.round(z*100)/100;document.documentElement.style.zoom=window.__nativefierZoom;}});"
+            "window.__taurifierZoom={zoom};document.addEventListener('DOMContentLoaded',function(){{document.documentElement.style.zoom=window.__taurifierZoom;}});document.addEventListener('keydown',function(e){{if(!e.ctrlKey&&!e.metaKey)return;var z=window.__taurifierZoom||1;if(e.key==='='||e.key==='+')z=Math.min(5,z+0.1);else if(e.key==='-')z=Math.max(0.1,z-0.1);else if(e.key==='0')z=1;else return;window.__taurifierZoom=Math.round(z*100)/100;document.documentElement.style.zoom=window.__taurifierZoom;}});"
         ));
     }
     if options.disable_context_menu {
@@ -50,6 +66,9 @@ fn browser_args(options: &Options) -> Vec<String> {
     }
     if options.enable_es3_apis {
         args.push("--enable-es3-apis".to_string());
+    }
+    if options.ignore_gpu_blacklist {
+        args.push("--ignore-gpu-blocklist".to_string());
     }
     if let Some(proxy) = &options.proxy {
         if !proxy.is_empty() {
@@ -146,10 +165,116 @@ pub fn create_main_window<R: tauri::Runtime>(
     if let Some(color) = options.background_color.as_deref().and_then(parse_color) {
         builder = builder.background_color(color);
     }
+    let theme = match options.theme.as_deref() {
+        Some("dark") => Some(tauri::Theme::Dark),
+        Some("light") => Some(tauri::Theme::Light),
+        _ => None,
+    };
+    if theme.is_some() {
+        builder = builder.theme(theme);
+    }
+    builder = platform::apply_title_bar_style(builder, options.title_bar_style.as_deref());
 
-    let args = browser_args(options);
+    let mut args = browser_args(options);
+    // Browser extensions (--browser-extensions): Windows/WebView2
+    // best-effort via the Chromium --load-extension flag against the
+    // bundled resources; other platforms have no equivalent surface.
+    if let Some(names) = &options.browser_extensions {
+        if !names.is_empty() {
+            #[cfg(target_os = "windows")]
+            {
+                if let Ok(resource_dir) = app.path().resource_dir() {
+                    let dirs: Vec<String> = names
+                        .iter()
+                        .filter_map(|name| {
+                            let p = resource_dir.join("extensions").join(name);
+                            p.exists().then(|| p.to_string_lossy().into_owned())
+                        })
+                        .collect();
+                    if !dirs.is_empty() {
+                        args.push(format!("--load-extension={}", dirs.join(",")));
+                    }
+                }
+            }
+            #[cfg(not(target_os = "windows"))]
+            {
+                eprintln!(
+                    "taurifier: --browser-extensions is Windows/WebView2 best-effort only; ignored on this platform"
+                );
+            }
+        }
+    }
     if !args.is_empty() {
         builder = platform::apply_browser_args(builder, &args.join(" "));
+    }
+
+    // Downloads (--file-download-options): disabled downloads are
+    // cancelled; enabled ones keep the platform default destination,
+    // or prompt with a save dialog when saveAs is set.
+    let downloads_enabled = options.downloads_enabled();
+    let save_as = options.save_as();
+    builder = builder.on_download(move |webview, event| match event {
+        DownloadEvent::Requested { url, destination } => {
+            if !downloads_enabled {
+                return false;
+            }
+            if save_as {
+                let file_name = destination
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .or_else(|| {
+                        url.path_segments()
+                            .and_then(|mut s| s.next_back())
+                            .map(|s| s.to_string())
+                    })
+                    .unwrap_or_else(|| "download".to_string());
+                let picked = webview
+                    .app_handle()
+                    .dialog()
+                    .file()
+                    .set_title("Save download")
+                    .set_file_name(file_name)
+                    .blocking_save_file();
+                match picked.and_then(|p| p.into_path().ok()) {
+                    Some(p) => {
+                        *destination = p;
+                        true
+                    }
+                    None => false,
+                }
+            } else {
+                true
+            }
+        }
+        DownloadEvent::Finished { url, path, success } => {
+            eprintln!("taurifier: download {url} -> {path:?} success={success}");
+            true
+        }
+        _ => true,
+    });
+
+    // Counter badge (--counter / --bounce): dock badge from the first
+    // number in the document title; bounce the dock icon when it grows.
+    if options.counter {
+        let last_count = Arc::new(AtomicI64::new(-1));
+        let bounce = options.bounce;
+        builder = builder.on_document_title_changed(move |webview, title| {
+            let handle = webview.app_handle().clone();
+            if let Some(n) = parse_counter(&title) {
+                let prev = last_count.load(Ordering::SeqCst);
+                if let Some(window) = handle.get_webview_window("main") {
+                    let _ = window.set_badge_count(Some(n));
+                    if bounce && n > prev {
+                        let _ = window.request_user_attention(Some(
+                            tauri::UserAttentionType::Informational,
+                        ));
+                    }
+                }
+                last_count.store(n, Ordering::SeqCst);
+            } else if let Some(window) = handle.get_webview_window("main") {
+                let _ = window.set_badge_count(None);
+            }
+        });
     }
 
     let window = builder.build()?;

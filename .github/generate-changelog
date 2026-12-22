@@ -72,8 +72,8 @@ git tag -a "v$VERSION" -m "v$VERSION"
 echo
 echo 'Please verify commit & tag look fine in Git, then:'
 echo ' 1. Push:  git push --follow-tags origin master'
-echo ' 2. Create a GitHub Release at https://github.com/nativefier/nativefier/releases ,'
-echo "    using created tag v$VERSION and with title \"Nativefier v$VERSION\" (yes, with a \"v\")."
+echo ' 2. Create a GitHub Release at https://github.com/HELIX-Origin-Dev/taurifier/releases ,'
+echo "    using created tag v$VERSION and with title \"Taurifier v$VERSION\" (yes, with a \"v\")."
 echo
 echo 'GitHub Action "publish" will react on the new release, and publish it to npm.'
 echo 'The new version will be visible on npm within a few minutes/hours.'

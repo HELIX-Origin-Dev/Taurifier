@@ -1,4 +1,5 @@
 {
+  "$schema": "https://health.helix-origin.club/hub.schema.json",
   "exclude": false,
   "display_name": "Taurifier",
   "abbreviation": "TF",
@@ -8,19 +9,21 @@
   "docs_title": "Taurifier Docs",
   "docs_url": "https://taurifier.helix-origin.club/",
   "icon": ".github/branding/logo/png/taurifier-256x256-dark.png",
-  "icon_light": ".github/branding/logo/png/taurifier-256x256-light.png",
+  "icon_light": ".github/branding/logo/png/taurifier-256x256-dark.png",
   "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
-  "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
+  "preview_image_light": ".github/branding/social/github-social-preview-1280x640-dark.png",
   "platforms": [
     "Windows",
     "macOS",
-    "Linux"
+    "Linux",
+    "Android",
+    "iOS"
   ],
   "topics": [
     "helix-origin",
     "tauri",
     "wrapper",
-    "nativefier",
+    "taurifier",
     "desktop-apps"
   ]
 }

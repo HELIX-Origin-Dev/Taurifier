@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as log from 'loglevel';
 
 import { AppOptions } from '../../shared/src/options/model';
-import { DEFAULT_APP_NAME } from '../constants';
+import { resolveAppName } from '../constants';
 import { parseJson } from '../utils/parseUtils';
 
 /**
@@ -22,7 +22,7 @@ export function normalizeAppName(appName: string, url: string): string {
     .toLowerCase()
     .replace(/[,:.]/g, '')
     .replace(/[\s_]/g, '-');
-  return `${normalized}-nativefier-${postFixHash}`;
+  return `${normalized}-app-${postFixHash}`;
 }
 
 /** Kebab-case binary/crate-safe name derived from the app name. */
@@ -31,7 +31,7 @@ export function slugifyBinaryName(appName: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9-_]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  if (!slug) return 'nativefier-app';
+  if (!slug) return 'app';
   return /^[a-z]/.test(slug) ? slug : `app-${slug}`;
 }
 
@@ -39,13 +39,13 @@ export function slugifyBinaryName(appName: string): string {
 export function deriveIdentifier(options: AppOptions): string {
   if (options.packager.identifier) return options.packager.identifier;
   const normalized = normalizeAppName(
-    options.packager.name ?? DEFAULT_APP_NAME,
+    resolveAppName(options.packager.name, options.packager.targetUrl),
     options.packager.targetUrl,
   ).replace(/[^a-zA-Z0-9-]/g, '-');
   const segment = /^[a-zA-Z]/.test(normalized)
     ? normalized
     : `app-${normalized}`;
-  return `dev.helix.nativefier.${segment}`;
+  return `dev.helix.taurifier.${segment}`;
 }
 
 /** Embed arbitrary source text in a Rust raw string literal. */
@@ -66,7 +66,7 @@ export function buildInjectScript(srcs: string[] | undefined): string {
   for (const src of srcs) {
     if (!fs.existsSync(src)) {
       throw new Error(
-        `File ${src} not found. Note that Nativefier expects *local* files, not URLs.`,
+        `File ${src} not found. Note that Taurifier expects *local* files, not URLs.`,
       );
     }
     const ext = path.extname(src).toLowerCase();
@@ -82,6 +82,53 @@ export function buildInjectScript(srcs: string[] | undefined): string {
     }
   }
   return parts.join('\n;\n');
+}
+
+/**
+ * Parse AdBlock-style rules files (Nativefier delivery model):
+ * cosmetic `##selector` rules become one userstyle CSS block;
+ * `||` network rules are stamped for main-frame navigation
+ * blocking in the runtime. Domain-scoped cosmetic rules apply
+ * only when their domain matches the target host.
+ */
+export function parseAdguardRules(
+  contents: string[],
+  targetUrl: string,
+): { css: string; networkRules: string[] } {
+  let host = '';
+  try {
+    host = new URL(targetUrl).hostname.toLowerCase();
+  } catch {
+    host = '';
+  }
+  const hideSelectors: string[] = [];
+  const networkRules: string[] = [];
+  for (const content of contents) {
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('!')) continue;
+      const exceptionCosmetic = line.indexOf('#@#');
+      const cosmetic = line.indexOf('##');
+      if (exceptionCosmetic !== -1) continue; // unhide rules: not applied
+      if (cosmetic !== -1) {
+        const domainPart = line.slice(0, cosmetic).toLowerCase();
+        const selector = line.slice(cosmetic + 2).trim();
+        if (!selector || selector.startsWith('+')) continue; // scriptlets unsupported
+        if (
+          domainPart &&
+          !(host === domainPart || host.endsWith(`.${domainPart}`))
+        ) {
+          continue;
+        }
+        hideSelectors.push(selector);
+        continue;
+      }
+      if (line.startsWith('#')) continue;
+      networkRules.push(line);
+    }
+  }
+  const css = hideSelectors.map((s) => `${s}{display:none!important}`).join('\n');
+  return { css, networkRules };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,16 +150,24 @@ function deepMerge(
   return out;
 }
 
-/** Options baked into the Tauri template as nativefier-options.json. */
+/** Options baked into the Tauri template as taurifier-options.json. */
 export function pickTauriOptions(options: AppOptions): Record<string, unknown> {
-  const n = options.nativefier;
+  const n = options.taurifier;
   return {
     accessibilityPrompt: n.accessibilityPrompt,
+    adguardEnabled: n.adguardEnabled ?? false,
+    adguardRules: n.adguardRules ?? null,
+    adguardSupplement: n.adguardSupplement ?? null,
     alwaysOnTop: n.alwaysOnTop,
+    autostart: n.autostart,
+    discordRpc: n.discordRpc ?? null,
+    protocol: n.protocol ?? null,
+    updater: n.updater ?? null,
     backgroundColor: n.backgroundColor,
-    basicAuthPassword: n.basicAuthPassword,
-    basicAuthUsername: n.basicAuthUsername,
     blockExternalUrls: n.blockExternalUrls,
+    bookmarksMenu: n.bookmarksMenu ?? null,
+    browserExtensions: n.browserExtensions ?? null,
+    cloudflare: n.cloudflare,
     bounce: n.bounce,
     clearCache: n.clearCache,
     counter: n.counter,
@@ -121,8 +176,7 @@ export function pickTauriOptions(options: AppOptions): Record<string, unknown> {
     disableDevTools: n.disableDevTools,
     disableGpu: n.disableGpu,
     diskCacheSize: n.diskCacheSize,
-    downloadsEnabled: n.downloadsEnabled,
-    saveAs: n.saveAs ?? false,
+    fileDownloadOptions: n.fileDownloadOptions ?? null,
     enableEs3Apis: n.enableEs3Apis,
     fastQuit: n.fastQuit,
     fullScreen: n.fullScreen,
@@ -139,15 +193,16 @@ export function pickTauriOptions(options: AppOptions): Record<string, unknown> {
     maxWidth: n.maxWidth,
     minHeight: n.minHeight,
     minWidth: n.minWidth,
-    name: options.packager.name ?? DEFAULT_APP_NAME,
+    name: resolveAppName(options.packager.name, options.packager.targetUrl),
+    portable: options.packager.portable,
     processEnvs: n.processEnvs,
     proxy: n.proxy,
     proxyRules: n.proxyRules,
     showMenuBar: n.showMenuBar,
     singleInstance: n.singleInstance,
     strictInternalUrls: n.strictInternalUrls,
-    systemBrowserAuth: n.systemBrowserAuth,
     targetUrl: options.packager.targetUrl,
+    theme: n.theme,
     titleBarStyle: n.titleBarStyle,
     tray: n.tray,
     width: n.width,
@@ -174,7 +229,6 @@ export async function prepareTauriApp(
   src: string,
   dest: string,
   options: AppOptions,
-  installerDir?: string,
 ): Promise<void> {
   log.debug(`Copying tauri template from ${src} to ${dest}`);
   try {
@@ -197,19 +251,132 @@ export async function prepareTauriApp(
     throw wrapped;
   }
 
+  // User-provided --template: the template's own frontend files
+  // are used as-is (no framework fragment stamping). Otherwise:
+  // Scripted framework control — the builder ships NO complete app
+  // templates. One canonical Rust core (app/src-tauri) serves every
+  // wrap; the frontend scaffold is stamped from
+  // frameworks/<name>/ fragments (default `vanilla`, the Tauri v2
+  // default). The generated workspace is the user's to redesign.
+  if (options.packager.template) {
+    log.debug(
+      `Using user-provided template at ${src}; skipping framework scaffold.`,
+    );
+    // Templates built on Taurifier methods may depend on the
+    // bundled taurifier-adblock crate via a relative path dep
+    // (../adblock). Own-repo templates don't vendor the crate —
+    // copy the builder's bundled crate into the workspace so the
+    // path dep resolves without pulling from anywhere else.
+    const cargoTomlPath = path.join(dest, 'src-tauri', 'Cargo.toml');
+    const destAdblock = path.join(dest, 'adblock');
+    if (
+      (await fs.pathExists(cargoTomlPath)) &&
+      !(await fs.pathExists(destAdblock)) &&
+      (await fs.readFile(cargoTomlPath, 'utf8')).includes('taurifier-adblock')
+    ) {
+      const crateSrc = path.join(__dirname, '..', '..', 'app', 'adblock');
+      await fs.copy(crateSrc, destAdblock, {
+        filter: (p: string) =>
+          !p.split(path.sep).some((seg) => EXCLUDED_TEMPLATE_DIRS.has(seg)),
+      });
+      log.debug(`Copied bundled taurifier-adblock crate into workspace.`);
+    }
+  }
+  const framework = options.packager.framework ?? 'vanilla';
+  const fragment = path.join(__dirname, '..', '..', 'frameworks', framework);
+  if (!(await fs.pathExists(fragment))) {
+    throw new Error(
+      `Unsupported framework "${framework}". Supported: vanilla (default), svelte, react, vue.`,
+    );
+  }
+  if (!options.packager.template) {
+    for (const entry of [
+      'src',
+      'index.html',
+      'package.json',
+      'package-lock.json',
+      'svelte.config.js',
+      'vite.config.ts',
+      'vite.config.js',
+      'tsconfig.json',
+    ]) {
+      await fs.remove(path.join(dest, entry));
+    }
+  }
+  if (!options.packager.template) {
+    await fs.copy(fragment, dest);
+    log.debug(`Applied ${framework} framework scaffold to workspace`);
+  }
+
   const tauriDir = path.join(dest, 'src-tauri');
 
-  const optionsPath = path.join(tauriDir, 'nativefier-options.json');
+  // AdGuard rules: cosmetic -> userstyle inject; network rules are
+  // stamped into taurifier-options.json for runtime navigation blocking.
+  let adguardCss = '';
+  if (options.taurifier.adguard?.length) {
+    const contents = options.taurifier.adguard.map((src) => {
+      if (!fs.existsSync(src)) {
+        throw new Error(
+          `AdGuard rules file ${src} not found. Note that Taurifier expects *local* files, not URLs.`,
+        );
+      }
+      return fs.readFileSync(src, 'utf8');
+    });
+    const parsed = parseAdguardRules(contents, options.packager.targetUrl);
+    adguardCss = parsed.css;
+    options.taurifier.adguardRules = parsed.networkRules;
+    // Proper engine (app/adblock crate): enabling --adguard turns on
+    // the bundled EasyList+EasyPrivacy+HELIX supplement base; the
+    // raw file contents layer on top as supplemental rules.
+    options.taurifier.adguardEnabled = true;
+    options.taurifier.adguardSupplement = contents;
+    log.debug(
+      `AdGuard: ${parsed.networkRules.length} network rules, ${adguardCss ? 'cosmetic userstyle' : 'no cosmetic rules'}`,
+    );
+  }
+
+  // Browser extensions: copy unpacked extension dirs into the
+  // workspace and stamp bundle.resources so the runtime can pass
+  // them to WebView2 (best-effort; see window.rs).
+  const extensionNames: string[] = [];
+  if (options.taurifier.browserExtensions?.length) {
+    for (const src of options.taurifier.browserExtensions) {
+      if (!(await fs.pathExists(src))) {
+        throw new Error(
+          `Browser extension ${src} not found. Note that Taurifier expects *local* directories, not URLs.`,
+        );
+      }
+      const name = path.basename(src.replace(/[\\/]+$/, ''));
+      if (!(await fs.pathExists(path.join(src, 'manifest.json')))) {
+        log.warn(`Browser extension ${src} has no manifest.json; copying anyway.`);
+      }
+      await fs.copy(src, path.join(dest, 'extensions', name), {
+        overwrite: true,
+        filter: (p: string) =>
+          !p.split(path.sep).some((seg) => EXCLUDED_TEMPLATE_DIRS.has(seg)),
+      });
+      extensionNames.push(name);
+    }
+    options.taurifier.browserExtensions = extensionNames;
+  }
+
+  const optionsPath = path.join(tauriDir, 'taurifier-options.json');
   const picked = pickTauriOptions(options);
   log.debug(`Writing tauri options to ${optionsPath}`, picked);
   await fs.writeFile(optionsPath, JSON.stringify(picked, null, 2));
 
-  const inject = buildInjectScript(options.nativefier.inject);
+  const injectParts = [buildInjectScript(options.taurifier.inject)];
+  if (adguardCss) {
+    injectParts.push(
+      `(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(adguardCss)};(document.head||document.documentElement).appendChild(s);})();`,
+    );
+  }
+  const inject = injectParts.filter(Boolean).join('\n;\n');
   const injectPath = path.join(tauriDir, 'src', 'generated_inject.rs');
   await fs.ensureDir(path.dirname(injectPath));
   await fs.writeFile(
     injectPath,
-    `//! Written by the nativefier builder for each generated app.\npub const INJECT_SCRIPT: &str = ${rustRawStringLiteral(inject)};\n`,
+    `//! Written by the taurifier builder for each generated app.\npub const INJECT_SCRIPT: &str = ${rustRawStringLiteral(inject)};\n`,
   );
 
   // tauri.conf.json: identity/version + user --tauri-options merge.
@@ -220,7 +387,10 @@ export async function prepareTauriApp(
   if (Object.keys(conf).length === 0) {
     throw new Error(`Could not parse tauri.conf.json at ${confPath}`);
   }
-  conf.productName = options.packager.name ?? DEFAULT_APP_NAME;
+  conf.productName = resolveAppName(
+    options.packager.name,
+    options.packager.targetUrl,
+  );
   conf.version =
     options.packager.appVersion ?? options.packager.buildVersion ?? '0.1.0';
   conf.identifier = deriveIdentifier(options);
@@ -237,35 +407,51 @@ export async function prepareTauriApp(
     macOS.signingIdentity = options.packager.signingIdentity;
     bundle.macOS = macOS;
   }
-  // Custom installer UI from the template bundle's installer/ dir:
-  // copied into src-tauri/windows/ and wired into the NSIS config
-  // (template.nsi → nsis.template, hooks.nsh/.nsi → nsis.installerHooks).
-  // --tauri-options merging below can still override these.
-  if (installerDir && (await fs.pathExists(installerDir))) {
-    const windowsDir = path.join(tauriDir, 'windows');
-    await fs.ensureDir(windowsDir);
-    await fs.copy(installerDir, windowsDir, { overwrite: true });
-    const windows = isRecord(bundle.windows) ? { ...bundle.windows } : {};
-    const nsis = isRecord(windows.nsis) ? { ...windows.nsis } : {};
-    for (const hookName of ['hooks.nsh', 'hooks.nsi']) {
-      if (await fs.pathExists(path.join(windowsDir, hookName))) {
-        nsis.installerHooks = `./windows/${hookName}`;
-        break;
-      }
-    }
-    if (await fs.pathExists(path.join(windowsDir, 'template.nsi'))) {
-      nsis.template = './windows/template.nsi';
-    }
-    if (await fs.pathExists(path.join(windowsDir, 'header.bmp'))) {
-      nsis.headerImage = './windows/header.bmp';
-    }
-    if (await fs.pathExists(path.join(windowsDir, 'sidebar.bmp'))) {
-      nsis.sidebarImage = './windows/sidebar.bmp';
-    }
-    windows.nsis = nsis;
-    bundle.windows = windows;
+  // Installers are the stock Tauri v2 bundle installers (no custom
+  // installer-template arg); users customize via the generated app.
+  // Integration plugins stamped from dedicated args (overridable via
+  // --tauri-options below): deep-link schemes + updater artifacts.
+  const plugins = isRecord(conf.plugins) ? { ...conf.plugins } : {};
+  if (options.taurifier.protocol?.length) {
+    plugins.deepLink = {
+      desktop: { schemes: [...options.taurifier.protocol] },
+    };
   }
+  if (options.taurifier.updater) {
+    plugins.updater = { ...options.taurifier.updater };
+    bundle.createUpdaterArtifacts = true;
+  }
+  if (options.taurifier.browserExtensions?.length) {
+    const resources = Array.isArray(bundle.resources)
+      ? [...(bundle.resources as string[])]
+      : [];
+    if (!resources.includes('extensions')) resources.push('extensions');
+    bundle.resources = resources;
+  }
+  conf.plugins = plugins;
   conf.bundle = bundle;
+
+  // Capabilities: beneficial-plugin permissions are in the template
+  // by default; stamp the arg-gated ones (autostart / deep-link /
+  // updater) only when their args are present.
+  const capPath = path.join(tauriDir, 'capabilities', 'default.json');
+  if (await fs.pathExists(capPath)) {
+    const cap = parseJson<Record<string, unknown>>(
+      await fs.readFile(capPath, 'utf8'),
+    );
+    if (cap) {
+      const perms = new Set(
+        Array.isArray(cap.permissions)
+          ? (cap.permissions as string[])
+          : [],
+      );
+      if (options.taurifier.autostart) perms.add('autostart:default');
+      if (options.taurifier.protocol?.length) perms.add('deep-link:default');
+      if (options.taurifier.updater) perms.add('updater:default');
+      cap.permissions = [...perms];
+      await fs.writeFile(capPath, JSON.stringify(cap, null, 2));
+    }
+  }
   const merged = options.packager.tauriOptions
     ? deepMerge(conf, options.packager.tauriOptions)
     : conf;
@@ -278,10 +464,10 @@ export async function prepareTauriApp(
   if (!(await fs.pathExists(cargoPath))) return;
   const cargo = await fs.readFile(cargoPath, 'utf8');
   const binaryName = slugifyBinaryName(
-    options.packager.name ?? DEFAULT_APP_NAME,
+    resolveAppName(options.packager.name, options.packager.targetUrl),
   );
   const updatedCargo = cargo.replace(
-    /^name = "nativefier-app"$/m,
+    /^name = "taurifier-app"\r?$/m,
     `name = "${binaryName}"`,
   );
   if (updatedCargo !== cargo) await fs.writeFile(cargoPath, updatedCargo);

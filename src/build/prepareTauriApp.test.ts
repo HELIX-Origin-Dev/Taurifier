@@ -1,5 +1,6 @@
 import {
   normalizeAppName,
+  parseAdguardRules,
   rustRawStringLiteral,
   slugifyBinaryName,
 } from './prepareTauriApp';
@@ -10,7 +11,7 @@ describe('normalizeAppName', () => {
     // at each app regen, thus a different appData folder, which would cause
     // losing user state, including login state through cookies.
     const normalizedTrello = normalizeAppName('Trello', 'https://trello.com');
-    expect(normalizedTrello).toBe('trello-nativefier-679e8e');
+    expect(normalizedTrello).toBe('trello-app-679e8e');
   });
 });
 
@@ -19,7 +20,33 @@ describe('slugifyBinaryName', () => {
     expect(slugifyBinaryName('YouTube')).toBe('youtube');
     expect(slugifyBinaryName('My Cool App!')).toBe('my-cool-app');
     expect(slugifyBinaryName('123 App')).toBe('app-123-app');
-    expect(slugifyBinaryName('!!!')).toBe('nativefier-app');
+    expect(slugifyBinaryName('!!!')).toBe('app');
+  });
+});
+
+describe('parseAdguardRules', () => {
+  const rules = [
+    '! comment',
+    '##.ad-banner',
+    'example.com##.site-ad',
+    'other.com##.foreign-ad',
+    'example.com#@#.keep-me',
+    '||ads.example.net^',
+    '@@||good.example.net^',
+    'example.com##+js(hide)',
+  ].join('\n');
+
+  test('cosmetic rules become hide CSS, domain-scoped to target host', () => {
+    const { css } = parseAdguardRules([rules], 'https://example.com/page');
+    expect(css).toContain('.ad-banner{display:none!important}');
+    expect(css).toContain('.site-ad{display:none!important}');
+    expect(css).not.toContain('.foreign-ad');
+    expect(css).not.toContain('.keep-me');
+  });
+
+  test('network rules pass through untouched', () => {
+    const { networkRules } = parseAdguardRules([rules], 'https://example.com');
+    expect(networkRules).toEqual(['||ads.example.net^', '@@||good.example.net^']);
   });
 });
 
