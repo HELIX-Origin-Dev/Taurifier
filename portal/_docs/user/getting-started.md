@@ -10,7 +10,7 @@ Taurifier turns a website into a native desktop app. It is the maintained reviva
 
 ## Status
 
-Taurifier is **not yet published as a package release**. Install it from a clone of this repository (below). The version line continues Nativefier's: `53.0.0` is the first Taurifier version, with the full changelog history preserved.
+Taurifier **53.0.0** is published on GitHub Packages as `@helix-origin-dev/taurifier` and as a version-free `taurifier.tgz` asset on the GitHub Release; installing from a clone (below) also works. The version line continues Nativefier's: `53.0.0` is the first Taurifier version, with the full changelog history preserved.
 
 ## Requirements
 
@@ -18,6 +18,15 @@ Taurifier is **not yet published as a package release**. Install it from a clone
 - **Rust is handled for you.** On the first build, Taurifier bootstraps its own managed Rust toolchain into its shared cache (`~/.cache/taurifier/.rustup` + `~/.cache/taurifier/.cargo`) — like Electron's cache used to work. You never install Rust by hand, and a system-installed Rust (if you have one) is left untouched and unused by Taurifier. First builds take a while (toolchain + dependency compile); later builds reuse the shared cargo cache and are much faster.
 
 ## Launch
+
+Install the published package (GitHub Packages registry — map the scope in your `.npmrc` and authenticate with a token carrying `read:packages`), or download the version-free `taurifier.tgz` from the GitHub Release and run `npm install -g ./taurifier.tgz`:
+
+```bash
+npm install -g @helix-origin-dev/taurifier
+taurifier --version
+```
+
+Or install from a clone:
 
 ```bash
 git clone https://github.com/HELIX-Origin-Dev/taurifier.git
@@ -27,7 +36,7 @@ npm run build
 npm link   # optional: puts `taurifier` on your PATH
 ```
 
-This builds the CLI. The app template under `app/` is a Tauri v2 + Svelte project; its frontend dependencies are installed per-workspace at wrap time into the shared cache (nothing else to pre-install).
+The clone path builds the CLI from source. Frontend scaffolds live under `frameworks/` (vanilla default, svelte, react, vue) on the canonical Rust core under `app/src-tauri/`; their dependencies are installed per-workspace at wrap time into the shared cache (nothing else to pre-install).
 
 ## First run
 

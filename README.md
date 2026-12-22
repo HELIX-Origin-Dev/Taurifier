@@ -18,9 +18,24 @@
 - **Documentation:** [taurifier.helix-origin.club](https://taurifier.helix-origin.club/)
 - **HELIX Origin Portal:** [www.helix-origin.club](https://www.helix-origin.club/)
 
-> Status: the revival is in progress and **no package release is published yet** (no npm/GitHub Packages release, no Docker/Snap builds). Install from a clone below; the builder manages its own Rust toolchain and caches, so there is nothing else to set up by hand.
+> Status: **53.0.0 is the current release** — published on GitHub Packages as `@helix-origin-dev/taurifier` and as a version-free `taurifier.tgz` asset on the GitHub Release (no Docker/Snap builds). The builder manages its own Rust toolchain and caches, so there is nothing else to set up by hand.
 
 ## Installation & usage
+
+Install the published package (GitHub Packages registry — map the scope in your `.npmrc` and authenticate with a token carrying `read:packages`, as in this repo's `.npmrc`):
+
+```bash
+npm install -g @helix-origin-dev/taurifier
+```
+
+Or install the version-free release tarball (no registry auth needed):
+
+```bash
+npm install -g ./taurifier.tgz   # downloaded from the GitHub Release
+taurifier --version
+```
+
+Or install from a clone:
 
 ```bash
 git clone https://github.com/HELIX-Origin-Dev/taurifier.git
@@ -37,7 +52,7 @@ taurifier 'https://web.whatsapp.com'
 # developers can equivalently run: node lib/cli.js 'https://web.whatsapp.com'
 ```
 
-Taurifier infers the app name (your `--name`, else the site host) and icon (your `--icon` override wins; otherwise the icon engine discovers the site's icon live from the icons repo's definitions, falling back to provider search and finally the bundled Taurifier icon), then builds installers (MSI + NSIS on Windows, DMG/`.app` on macOS, DEB/AppImage/RPM on Linux) plus the raw binary into `<output>/<Name>-tauri/`. There are **no Docker or Snap builds of Taurifier** — the clone above is the supported install path.
+Taurifier infers the app name (your `--name`, else the site host) and icon (your `--icon` override wins; otherwise the icon engine discovers the site's icon live from the icons repo's definitions, falling back to provider search and finally the bundled Taurifier icon), then builds installers (MSI + NSIS on Windows, DMG/`.app` on macOS, DEB/AppImage/RPM on Linux) plus the raw binary into `<output>/<Name>-tauri/`. There are **no Docker or Snap builds of Taurifier** — the npm package, the release tarball, and the clone above are the supported install paths.
 
 ## Features
 

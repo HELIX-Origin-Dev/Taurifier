@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Taurifier:** the archived Nativefier project (52.0.0) revived under its new name. Same versioning system and full changelog history, bumped from 52.0.0.
 - **Engine swap: Electron → Tauri v2.** Built apps now load sites in the platform's native webview (WebView2 / WKWebView / WebKitGTK) with its stock platform user agent. Electron and the embedded-Chromium prototype were removed after failing to provide working Google sign-in; no CDP/browser communication is used anywhere.
-- Removed options (no compat shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`/`--user-agent-honest`, `--extension`, `--browserwindow-options`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`, `--system-browser-auth` (removed after research: Tauri webview profiles are isolated, so a system-browser sign-in can never return a session/cookies to the app — sign-in must happen in-app).
+- Removed options (no compat shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`/`--user-agent-honest`, `--extension`, `--browserwindow-options`, `--downloads-enabled`/`--save-as`, `--basic-auth-username`/`--basic-auth-password`, `--app-template`, `--installer-template`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`, `--system-browser-auth` (removed after research: Tauri webview profiles are isolated, so a system-browser sign-in can never return a session/cookies to the app — sign-in must happen in-app).
 
 ### Added
 

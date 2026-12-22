@@ -39,4 +39,4 @@ Taurifier continues Nativefier's versioning system (semver from `52.0.0`); the f
 
 ## Releasing
 
-No package release exists yet and none should be cut until the revival is finished and the premade templates are proven. Distribution will use GitHub Packages (scoped `@helix-origin-dev/taurifier`) rather than npmjs.
+Releases are cut by pushing a `v<version>` tag (or dispatching `.github/workflows/release.yml` with a tag): the workflow publishes the GitHub Release with notes rendered from the matching `CHANGELOG.md` section, attaches the version-free `taurifier.tgz` tarball, and — on tag pushes only — publishes `@helix-origin-dev/taurifier` to GitHub Packages. Distribution uses GitHub Packages rather than npmjs.

@@ -21,11 +21,11 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 
 ### Identity & output
 
-- `name` — app name (inferred from the page title when omitted).
+- `name` — app name (defaults to the site host when omitted; never named after Taurifier).
 - `icon` — source icon image (`.png` preferred; Windows `.ico` accepted and PNG-extracted for `tauri icon`). Resolution order when omitted: icons catalogue → site favicon → bundled placeholder.
 - `identifier` — reverse-domain bundle/app id. Stable across rebuilds so upgrades keep app data; generated from name+URL by default.
 - `out` / positional output directory, `overwrite` — output location and replacement policy.
-- `platform` (`win32`/`darwin`/`linux`), `arch` (`x64`/`arm64`/`ia32`/`arm`) — target OS/architecture; mapped to the correct Rust target triple, failing loudly when a cross toolchain is unavailable.
+- `platform` (`win32`/`darwin`/`linux`/`android`/`ios`), `arch` (`x64`/`arm64`/`ia32`/`arm`) — target OS/architecture; mapped to the correct Rust target triple, failing loudly when a cross toolchain is unavailable. iOS builds require a macOS host; Android builds require the Android SDK/NDK.
 - `appVersion` / `buildVersion` — version stamped into `tauri.conf.json`.
 - `portable` — keep app data in the app folder (security warning applies: shared builds leak logins).
 
@@ -38,12 +38,14 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 - `internalUrls` — regex of URLs considered internal (default: same base domain). Login pages (including Google and Cloudflare challenge domains) always stay in-app.
 - `strictInternalUrls` — exact-URL internal matching only.
 - `blockExternalUrls` — block external navigation instead of opening the system browser.
-- `basicAuthUsername` / `basicAuthPassword` — HTTP basic auth for the initial load context (credentials are baked into the generated app; never share such builds).
 - `proxy` — single proxy URL; `proxyRules` — Chromium-style proxy rules.
+- `browserExtensions` — unpacked extension directory (repeatable via CLI); best-effort on Windows/WebView2, ignored elsewhere.
+- `cloudflare` — keep Cloudflare challenge/Turnstile/Access flows in-app (challenge and Access domains treated as internal). Does not bypass challenges.
 
 ### Browser behavior
 
 - `inject` — CSS/JS files injected into every page (JS verbatim; CSS wrapped in a style element), applied at document start.
+- `adguard` / `adguardEnabled` — built-in adblock engine (bundled EasyList + EasyPrivacy + HELIX supplement) plus optional extra rules files layered over it; passing any `adguard` file also enables the engine.
 - `lang` — locale passed to the webview.
 - `clearCache` — clear browsing data on startup.
 - `diskCacheSize` — webview disk cache size (Windows browser arg).
@@ -56,6 +58,7 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 - `framework` — frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The Rust core is always the bundled scripted core; installers are the stock Tauri v2 bundle installers.
 - `catalogue` (alias `catalog`) — catalogue profile id (taurifier-catalog): supplies target URL, name, options and remote injects; explicit args override. CLI: `taurifier --catalogue "<app>"`. Programmatic (the primary path for catalogue apps): `await buildTaurifierApp({ catalogue: 'lewdzone' })` — profiles are plain `RawOptions`-shaped objects merged by `getOptions`, identical for CLI and API callers.
 - `optionsFile` — JSON file of option values merged under explicit CLI args.
+- `template` — path to a user-provided app template directory (containing `src-tauri/` plus your frontend); replaces the bundled Taurifier template and framework scaffold while the builder still stamps options, injects, icon and `tauri.conf.json`. The template must build on Taurifier's runtime methods for Taurifier features.
 - `bundleTargets` — comma-separated Tauri bundle targets; `skipBundle` — binary only; `installMode` — NSIS `currentUser`/`perMachine`; `signingIdentity` — macOS codesigning identity.
 
 ### Global shortcuts
@@ -64,7 +67,7 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 
 ## Removed Nativefier options
 
-Removed outright (no compatibility shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`, `--user-agent-honest`, `--extension`, `--browserwindow-options`, `--downloads-enabled`/`--save-as`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`, `--basic-auth-username`/`--basic-auth-password`, `--app-template`, `--installer-template`.
+Removed outright (no compatibility shims): `--electron-version`, `--widevine`, `--flash`/`--flash-path`, `--chromium`, `--user-agent`, `--user-agent-honest`, `--extension`, `--browserwindow-options`, `--downloads-enabled`/`--save-as`, `--upgrade`, `--conceal`, `--win32metadata`, `--app-copyright`, `--darwin-dark-mode-support`, `--disable-old-build-warning-yesiknowitisinsecure`, `--basic-auth-username`/`--basic-auth-password`, `--app-template`, `--installer-template`, `--system-browser-auth`.
 
 | Removed | Replacement |
 |---|---|
@@ -72,7 +75,7 @@ Removed outright (no compatibility shims): `--electron-version`, `--widevine`, `
 | `--downloads-enabled` + `--save-as` | `--file-download-options <json>` (e.g. `{"saveAs":true}`) |
 | `--user-agent` / `--user-agent-honest` | None — the native webview serves the correct platform UA by construction |
 | `--widevine` | Platform webview CDM support (WebView2/WKWebView native DRM) |
-| `--extension` | No unpacked-extension loading in Tauri/WebView2 (a future `--browser-extensions` toggle covers the Windows capability flag only) |
+| `--extension` | `--browser-extensions` (Windows/WebView2 best-effort via load-extension; ignored elsewhere) |
 | `--upgrade` | Rebuild with the same `--identifier` (profile continuity) |
 
 ## Template contract
@@ -81,4 +84,4 @@ The builder copies its canonical Rust core to a scratch workspace, stamps the `-
 
 ## Return value & errors
 
-`buildTaurifierApp` resolves to the output directory path containing the binary and bundles. It rejects on: missing framework scaffold, missing Rust toolchain bootstrap failure, unsupported platform, existing output without `--overwrite`, and any child-process failure (npm/tauri/cargo output tail included in the error). The CLI exits `1` on build failure. Nothing is returned silently on partial output — an empty result is an error.
+`buildTaurifierApp` resolves to the output directory path containing the binary and bundles. It rejects on: missing framework scaffold, missing Rust toolchain bootstrap failure, unsupported platform, existing output with `noOverwrite` enabled (`--no-overwrite`), and any child-process failure (npm/tauri/cargo output tail included in the error). The CLI exits `1` on build failure. Nothing is returned silently on partial output — an empty result is an error.

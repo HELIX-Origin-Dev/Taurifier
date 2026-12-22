@@ -25,6 +25,8 @@ Usage: `taurifier <targetUrl> [outputDirectory] [options]`. The syntax is unchan
 | `--skip-bundle` | Build only the app binary, no installers (desktop only) |
 | `--install-mode` | NSIS scope: `currentUser` or `perMachine` |
 | `--signing-identity` | macOS code-signing identity |
+| `--app-version` | App version (macOS/Windows only): maps to `ProductVersion` on Windows and `CFBundleShortVersionString` on macOS |
+| `--build-version` | Build version (macOS/Windows only): maps to `FileVersion` on Windows and `CFBundleVersion` on macOS |
 | `--global-shortcuts` | JSON file of global keyboard shortcuts |
 
 ### Frameworks & catalogue
@@ -32,6 +34,7 @@ Usage: `taurifier <targetUrl> [outputDirectory] [options]`. The syntax is unchan
 | Option | What it does |
 |---|---|
 | `--framework` | Frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The generated app is yours to redesign afterwards |
+| `--template <path>` | User-provided app template directory (containing `src-tauri/` plus your frontend); replaces the bundled Taurifier template and framework scaffold. The builder still stamps options, injects, icon and `tauri.conf.json` into it, and the template must build on Taurifier's runtime methods for Taurifier features — customize/improve them, do not replace them (see the [templates guide](/user/templates/)) |
 | `--catalogue <app>` (alias `--catalog`) | Build from a catalogue profile (taurifier-catalog): supplies target URL, name, options and remote injects; explicit args override. Programmatic: `buildTaurifierApp({ catalogue: '<app>' })` |
 | `--options-file <path>` | JSON file of option values merged under explicit CLI args |
 
@@ -48,6 +51,8 @@ See the [templates guide](/user/templates/).
 - `--block-external-urls` — block external navigation instead of opening the system browser.
 - `--proxy <url>` — single proxy URL for all traffic.
 - `--proxy-rules <rules>` — Chromium-style proxy rules.
+- `--browser-extensions <path>` (repeatable) — unpacked browser extension directory; best-effort on Windows/WebView2 via load-extension, ignored elsewhere (system webviews cannot load Chrome extensions generally).
+- `--cloudflare` — keep Cloudflare challenge/Turnstile/Access flows in-app (challenge and Access domains treated as internal; cookies preserved by the webview). Does not bypass challenges — genuine native-webview behavior only.
 
 ### Integration
 
@@ -59,6 +64,8 @@ See the [templates guide](/user/templates/).
 ### Browser behavior
 
 - `--inject <file>` (repeatable) — CSS/JS injected into every page. This is the Nativefier delivery model: custom JS injects provide extra features; UI updates are userstyles.
+- `--adguard <file>` (repeatable) — ad-filter rules file layered over the built-in adblock engine lists (EasyList + EasyPrivacy + HELIX supplement). Passing any file also enables the engine.
+- `--adguard-enabled` — enable the built-in adblock engine (bundled EasyList + EasyPrivacy + HELIX supplement) with no extra rule files.
 - `--lang <locale>`
 - `--clear-cache`, `--disk-cache-size`
 - `--file-download-options <json>` — presence enables app-managed downloads, saved silently to the system Downloads folder; `{"saveAs":true}` prompts per download. Omit entirely to disable downloads.
@@ -107,7 +114,7 @@ Removed options are gone (no compatibility shims): `--electron-version`, `--wide
 | `--downloads-enabled` + `--save-as` | `--file-download-options <json>` (e.g. `{"saveAs":true}`) |
 | `--user-agent` / `--user-agent-honest` | None — the native webview serves the correct platform UA by construction |
 | `--widevine` | Platform webview CDM support (WebView2/WKWebView native DRM) |
-| `--extension` | No unpacked-extension loading in Tauri/WebView2 (a future `--browser-extensions` toggle covers the Windows capability flag only) |
+| `--extension` | `--browser-extensions <path>` (Windows/WebView2 best-effort via load-extension; ignored elsewhere — system webviews cannot load Chrome extensions generally) |
 | `--basic-auth-*` | None — system webviews handle auth challenges natively |
 | `--app-template` / `--installer-template` | `--framework` scaffolds + stock Tauri installers; customize the generated workspace |
 | `--upgrade` | Rebuild with the same `--identifier` (profile continuity) |

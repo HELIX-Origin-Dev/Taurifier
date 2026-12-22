@@ -25,6 +25,10 @@ differ. Every scaffold ships a memory-first storage helper
 (`cacheGet`/`cacheSet`/`secureGet`/`secureSet`) backed by the SQLite
 persistence layer on a background worker thread.
 
+## Custom templates (`--template`)
+
+For your own apps, pass `--template <path>` pointing at your own template directory (containing `src-tauri/` plus your frontend). It replaces the bundled Taurifier template and the `--framework` scaffold: the builder still stamps your options, injects, icon and `tauri.conf.json` into it, and every other Taurifier argument still applies. The template must build on Taurifier's runtime methods for Taurifier-provided features — customize and improve them, do not replace them — and the builder enforces those runtime-wiring markers in the template's Rust sources.
+
 ## Installers
 
 Installers are the stock Tauri v2 bundle installers (NSIS/MSI on
