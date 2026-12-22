@@ -4,6 +4,12 @@ All notable changes to **Taurifier** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [53.0.2] - 2026-12-22
+
+### Fixed
+
+- Republish of 53.0.1 with the corrected template files (macOS `TitleBarStyle` variants, mobile `fullscreen` gate) — GitHub Packages versions are immutable, so the 53.0.1 registry tarball still contains the pre-fix template core; 53.0.2 is identical otherwise. The v53.0.1 GitHub Release tarball asset was already clobbered with the fixed code.
+
 ## [53.0.1] - 2026-12-22
 
 ### Fixed
