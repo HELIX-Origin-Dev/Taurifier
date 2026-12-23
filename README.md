@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset=".github/branding/banners/readme-banner-1280x320-light.png">
-    <img src=".github/branding/banners/readme-banner-1280x320-dark.png" alt="Taurifier Banner" width="100%">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/branding/banners/readme-banner-1280x320-light.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="Taurifier Banner" width="100%">
   </picture>
 </p>
 
@@ -83,9 +83,9 @@ taurifier https://example.com --skip-bundle
 
 ## See it in action
 
-![Walkthrough animation](.github/taurifier-walkthrough.gif)
+![Walkthrough animation](https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/taurifier-walkthrough.gif)
 
-![Example of a wrapped app in the macOS dock](.github/dock-screenshot.png)
+![Example of a wrapped app in the macOS dock](https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/dock-screenshot.png)
 
 (The preview media above is carried over from upstream Nativefier — the wrapped-app experience it shows is unchanged; the new Taurifier branding kit lives under `.github/branding/` alongside it.)
 
