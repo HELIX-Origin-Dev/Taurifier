@@ -55,11 +55,12 @@ All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are a
 
 ### Frameworks & recipes
 
-- `framework` — frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The Rust core is always the bundled scripted core; installers are the stock Tauri v2 bundle installers.
+- `framework` — frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The Rust core is always the bundled scripted core; installers are the stock Tauri v2 bundle installers, built only when `bundleTargets` is given.
 - `catalogue` (alias `catalog`) — catalogue profile id (taurifier-catalog): supplies target URL, name, options and remote injects; explicit args override. CLI: `taurifier --catalogue "<app>"`. Programmatic (the primary path for catalogue apps): `await buildTaurifierApp({ catalogue: 'lewdzone' })` — profiles are plain `RawOptions`-shaped objects merged by `getOptions`, identical for CLI and API callers.
 - `optionsFile` — JSON file of option values merged under explicit CLI args.
 - `template` — path to a user-provided app template directory (containing `src-tauri/` plus your frontend); replaces the bundled Taurifier template and framework scaffold while the builder still stamps options, injects, icon and `tauri.conf.json`. The template must build on Taurifier's runtime methods for Taurifier features.
-- `bundleTargets` — comma-separated Tauri bundle targets; `skipBundle` — binary only; `installMode` — NSIS `currentUser`/`perMachine`; `signingIdentity` — macOS codesigning identity.
+- `scaffold` — path to emit a usable template into (canonical Rust core + `adblock/` + `--framework` frontend + complete `package.json` with taurifier pinned as a devDependency at the running builder's version + generated `scripts/build-app.mjs` with every scaffold-time arg baked in as defaults + identity frozen in `tauri.conf.json`). With a target URL also given, builds from the scaffold afterwards; with none, emits and exits. CLI forms: `taurifier --scaffold <path>`, `taurifier --scaffold <path> "<Name>" "<URL>" [options]`. Mutually exclusive with `template`.
+- `bundleTargets` — comma-separated Tauri bundle targets, **opt-in**: without it (or with `skipBundle`) the build produces only the loose binary under `src-tauri/target/build/<channel>/`, assembled in place with its loader DLLs and loose `resources/` internals (staged frontend served via the runtime `app://` protocol) and mirrored to the output directory — never a portable self-contained exe, since the installer (including its Portable mode) is what ships the app structure; `installMode` — NSIS `currentUser`/`perMachine`; `signingIdentity` — macOS codesigning identity.
 
 ### Global shortcuts
 
@@ -80,7 +81,7 @@ Removed outright (no compatibility shims): `--electron-version`, `--widevine`, `
 
 ## Template contract
 
-The builder copies its canonical Rust core to a scratch workspace, stamps the `--framework` frontend scaffold, then writes `src-tauri/taurifier-options.json` (the normalized options above, camelCase) and `src-tauri/src/generated_inject.rs` (`INJECT_SCRIPT` raw string), stamps `tauri.conf.json` (productName/version/identifier, installer mode/signing, deep-link/updater plugin config, then your `tauriOptions` merge) and arg-gated capabilities, generates icons from the resolved source icon, and builds. The generated app is yours to redesign afterwards. Runtime code is modular: shared helpers for shared logic and per-OS modules under `platform/{windows,macos,linux}`.
+The builder copies its canonical Rust core to a scratch workspace, stamps the `--framework` frontend scaffold, then writes `src-tauri/taurifier-options.json` (the normalized options above, camelCase) and `src-tauri/src/generated_inject.rs` (`INJECT_SCRIPT` raw string), stamps `tauri.conf.json` (productName/version/identifier, installer mode/signing, deep-link/updater plugin config, then your `tauriOptions` merge) and arg-gated capabilities, generates icons from the resolved source icon, and builds. Binaries land in `src-tauri/target/build/<channel>/` (release/debug); loader DLLs and the staged loose frontend (`resources/frontend`, refreshed via the template hash-gate when present) are assembled beside the binary there, and that tree is mirrored to the output directory. The generated app is yours to redesign afterwards. Runtime code is modular: shared helpers for shared logic and per-OS modules under `platform/{windows,macos,linux}`.
 
 ## Return value & errors
 

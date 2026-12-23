@@ -6,8 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.1.0] - 2026-12-23
+
+### Added
+
+- **`--scaffold <path>`:** emits a usable Taurifier template into the given path — canonical Rust core, `adblock/` crate, `--framework` frontend, complete root `package.json` with taurifier pinned as a devDependency at the running builder's version, `VERSION`/`.gitignore`, identity frozen in `tauri.conf.json`, and a generated `scripts/build-app.mjs` with every scaffold-time arg baked in as defaults. With a target URL also given, builds from the scaffold afterwards; with none, emits and exits. Mutually exclusive with `--template`. Forms: `taurifier --scaffold <path>`, `taurifier --scaffold <path> "<Name>" "<URL>" --tray --adguard`.
+- **Name-first positional form:** `taurifier "Example App" "https://www.example.com"` — a non-URL first positional is the app name (no `--name` arg needed); `--name` works in any position as before, and URL-first invocation still requires `--name` for a custom name (else the name derives from the URL).
+
+### Changed
+
+- **Installers are opt-in:** without `--bundle-targets` the builder produces only the loose binary (`--no-bundle`) — a portable self-contained exe is never the product, since the installer (including its Portable mode) ships the proper app structure. Release legs pass `--bundle-targets` explicitly.
+- **Binary output root:** app binaries land in `src-tauri/target/build/<channel>/` (release/debug) for builder and standalone builds alike (`CARGO_TARGET_DIR` + template `.cargo/config.toml`); the release dir is assembled in place (loader DLLs + loose `resources/frontend` internals served via the runtime `app://` protocol from `resource_dir()`) and mirrored to the output directory — no new root folders outside the gitignored `target/build/`.
+- **Template conf preservation:** user-template builds keep the template's `productName`/`version`/`identifier` unless the matching CLI arg is explicit (previously a derived identifier silently forked app-data identity from standalone builds). Templates' built `dist/` now passes through builder workspaces so hash-gated frontend rebuilds skip correctly.
+- **`TAURIFIER_TMPDIR`** env override for builder workspace temp directories.
+
 ### Fixed
 
+- Template Android/lib warning cleanup (unused-mut allow, `_window` rename, `to_accelerator` dead-code gate).
+- Template runtime: loose-frontend `app://` protocol registered on the builder; the protocol context is a `UriSchemeContext` (not an `AppHandle`) — `ctx.app_handle()` used for resource-dir resolution.
+
+## [53.0.4] - 2026-12-23
+
+### Fixed
+
+- **Template platform parity:** the canonical Rust core now carries the full per-OS module set — `platform/{windows,macos,linux,android,ios}.rs` dispatched by `platform/mod.rs` (Android/iOS hooks are documented no-ops; app-specific mobile operations belong in the consuming app's android module) — mirroring the LZ Launcher template, which gained the matching iOS module and Android hook parity in the same pass.
+- **Per-platform template config:** `Tauri.{windows,macos,linux,android,ios}.toml` fragments ship in the template and the `config-toml` feature is enabled on `tauri`/`tauri-build`, so per-platform bundle icons/targets actually merge over `tauri.conf.json`; desktop-only builder surfaces (`fullscreen`, `always_on_top`, `decorations`) are gated to desktop targets.
+- **Release workflow:** retired release-autofix jobs removed (the machinery stays dormant in helix-test-lab); genuine-failure reporting is unchanged.
 - `.nvmrc` updated from Node 16 to 22 (matches `engines.node >=22.12.0`); removed the legacy `.npmignore` (upstream allowlist superseded by the `files` field in package.json, which is now the single source of truth for tarball contents).
 
 ## [53.0.3] - 2026-12-22

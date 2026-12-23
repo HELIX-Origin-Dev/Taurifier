@@ -93,6 +93,81 @@ fn browser_args(options: &Options) -> Vec<String> {
     args
 }
 
+/// Loose-frontend root in the resource dir (proper app structure:
+/// exe + DLLs + resources/ internals, nothing baked into the binary
+/// beyond the embedded fallback). Present in builder/installer
+/// layouts (src-tauri/target/build/<channel>/resources/frontend);
+/// absent in dev/target layouts, where embedded assets serve.
+pub fn loose_frontend_root<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+) -> Option<std::path::PathBuf> {
+    let dir = app.path().resource_dir().ok()?.join("frontend");
+    if dir.is_dir() {
+        Some(dir)
+    } else {
+        None
+    }
+}
+
+fn loose_mime(rel: &str) -> &'static str {
+    let ext = rel.rsplit('.').next().unwrap_or("");
+    match ext {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" | "map" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "wasm" => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Register the `app://` protocol serving resource_dir()/frontend.
+/// Registered on the Builder before build; harmless when no loose
+/// frontend exists. Own-frontend templates load
+/// `app://localhost/index.html` when `loose_frontend_root()` is
+/// present (see the NH Reader template customization in its
+/// window.rs); wrap templates keep loading their target URL.
+pub fn register_loose_frontend_protocol(
+    builder: tauri::Builder<tauri::Wry>,
+) -> tauri::Builder<tauri::Wry> {
+    builder.register_uri_scheme_protocol("app", |ctx, request| {
+        let rel = request.uri().path().trim_start_matches('/');
+        let rel = if rel.is_empty() { "index.html" } else { rel };
+        let not_found = || {
+            tauri::http::Response::builder()
+                .status(404)
+                .body(Vec::new())
+                .unwrap()
+        };
+        let Some(root) = loose_frontend_root(ctx.app_handle()) else {
+            return not_found();
+        };
+        if rel.split('/').any(|seg| seg == "..") {
+            return not_found();
+        }
+        let mut file = root.join(rel);
+        if !file.is_file() && !rel.contains('.') {
+            file = root.join("index.html");
+        }
+        match std::fs::read(&file) {
+            Ok(bytes) => tauri::http::Response::builder()
+                .header("Content-Type", loose_mime(rel))
+                .body(bytes)
+                .unwrap_or_else(|_| tauri::http::Response::new(Vec::new())),
+            Err(_) => not_found(),
+        }
+    })
+}
+
 pub fn create_main_window<R: tauri::Runtime>(
     app: &AppHandle<R>,
     options: &Options,
@@ -174,6 +249,7 @@ pub fn create_main_window<R: tauri::Runtime>(
     }
     builder = platform::apply_title_bar_style(builder, options.title_bar_style.as_deref());
 
+    #[allow(unused_mut)]
     let mut args = browser_args(options);
     // Browser extensions (--browser-extensions): Windows/WebView2
     // best-effort via the Chromium --load-extension flag against the

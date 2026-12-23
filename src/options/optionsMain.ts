@@ -266,6 +266,7 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
       iconUserSupplied: Boolean(rawOptions.icon),
       framework: rawOptions.framework,
       template: rawOptions.template,
+      scaffold: rawOptions.scaffold,
       identifier: rawOptions.identifier,
       installMode: rawOptions.installMode,
       name: typeof rawOptions.name === 'string' ? rawOptions.name : '',

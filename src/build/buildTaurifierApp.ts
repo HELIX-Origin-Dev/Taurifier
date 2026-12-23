@@ -12,7 +12,12 @@ import { PLACEHOLDER_APP_DIR, resolveAppName } from '../constants';
 import { getTempDir } from '../helpers/helpers';
 import { AppOptions, RawOptions } from '../../shared/src/options/model';
 import { getOptions } from '../options/optionsMain';
-import { prepareTauriApp, slugifyBinaryName } from './prepareTauriApp';
+import {
+  deriveIdentifier,
+  pickTauriOptions,
+  prepareTauriApp,
+  slugifyBinaryName,
+} from './prepareTauriApp';
 
 const execFileAsync = promisify(execFile);
 
@@ -164,6 +169,60 @@ function npmCliScript(): string {
     'bin',
     'npm-cli.js',
   );
+}
+
+/**
+ * Loose-frontend staging (proper app structure): when the workspace
+ * ships a built frontend (dist/), refresh it via the template's
+ * hash-gate script when present (scripts/build-frontend.mjs), stage
+ * it under src-tauri/resources/frontend, and register
+ * the resources glob in tauri.conf so installers lay down the app as
+ * exe + DLLs + resources/ internals. The template runtime serves
+ * resource_dir()/frontend via the app:// protocol when present
+ * (window.rs helpers), so the binary is a thin host — never a
+ * portable self-contained exe.
+ */
+async function stageLooseFrontend(
+  workspace: string,
+  env: NodeJS.ProcessEnv,
+): Promise<void> {
+  const distDir = path.join(workspace, 'dist');
+  if (!(await fs.pathExists(path.join(distDir, 'index.html')))) {
+    return;
+  }
+  const gate = path.join(workspace, 'scripts', 'build-frontend.mjs');
+  if (await fs.pathExists(gate)) {
+    try {
+      await run(process.execPath, [gate], workspace, env);
+    } catch {
+      log.warn('Frontend hash-gate refresh failed; staging dist as-is.');
+    }
+  }
+  const staged = path.join(workspace, 'src-tauri', 'resources', 'frontend');
+  await fs.copy(distDir, staged, { overwrite: true });
+  const confPath = path.join(workspace, 'src-tauri', 'tauri.conf.json');
+  try {
+    const conf = JSON.parse(await fs.readFile(confPath, 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    const bundle =
+      conf.bundle && typeof conf.bundle === 'object'
+        ? (conf.bundle as Record<string, unknown>)
+        : {};
+    const resources = Array.isArray(bundle.resources)
+      ? [...(bundle.resources as string[])]
+      : [];
+    if (!resources.includes('resources/**/*')) {
+      resources.push('resources/**/*');
+    }
+    bundle.resources = resources;
+    conf.bundle = bundle;
+    await fs.writeFile(confPath, JSON.stringify(conf, null, 2));
+  } catch {
+    log.warn('Could not register loose frontend resources in tauri.conf.json.');
+  }
+  log.debug(`Staged loose frontend at ${staged}`);
 }
 
 /**
@@ -451,22 +510,21 @@ async function ensureRustTarget(
 }
 
 /**
- * Shared cargo target dir: ONE dir for all builds (like Electron's
- * shared cache), so compiled dependencies survive Cargo.lock
- * changes — Cargo's own fingerprints recompile only what changed
- * instead of restaging a whole tree per lockfile hash. Concurrent
- * builds serialize on Cargo's target-dir lock.
+ * App binary output dir: <app>/src-tauri/target/build — Cargo's own
+ * layout puts release binaries in target/build/release/** and
+ * debug binaries in target/build/debug/** under it. User templates
+ * build into their own repo tree (persistent + inspectable);
+ * generated wraps build into the workspace copy. An explicit
+ * CARGO_TARGET_DIR env still wins (release legs may override).
  */
-async function sharedTargetDir(_templateDir: string): Promise<string> {
+async function appTargetDir(
+  templateDir: string,
+  workspace: string,
+  isUserTemplate: boolean,
+): Promise<string> {
   if (process.env.CARGO_TARGET_DIR) return process.env.CARGO_TARGET_DIR;
-  return path.join(sharedCacheRoot(), 'tauri-target', 'default');
-}
-
-function defaultBundleTargets(platform: string): string {
-  if (platform === 'win32') return 'nsis,msi';
-  if (platform === 'darwin') return 'dmg,app';
-  if (platform === 'android' || platform === 'ios') return '';
-  return 'deb,appimage,rpm';
+  const root = isUserTemplate ? templateDir : workspace;
+  return path.join(root, 'src-tauri', 'target', 'build');
 }
 
 /**
@@ -611,6 +669,269 @@ async function findFilesRecursive(
   return found;
 }
 
+/**
+ * Generic build-app.mjs emitted into scaffolded templates: resolves
+ * the taurifier devDependency (or TAURIFIER_CLI / global install),
+ * forwards -p/-a/--bundle-targets, and builds this template via
+ * --template. Name/URL are stamped at scaffold time; version and
+ * identifier are read back from the template at run time.
+ */
+/**
+ * Every scaffold-time CLI arg becomes a baked default in the
+ * generated build-app.mjs, so later builds from the scaffold
+ * reproduce the intended configuration (--tray, --adguard,
+ * --internal-urls, window geometry, injects, ...). Passthrough /
+ * identity args handled explicitly by the script are skipped;
+ * single-letter aliases and kebab duplicates are skipped (the
+ * camelCase canonical key is used); false booleans are defaults
+ * and skipped.
+ */
+function scaffoldBakedArgLines(raw: RawOptions): string[] {
+  const skip = new Set([
+    'scaffold',
+    'template',
+    'out',
+    'targetUrl',
+    'name',
+    'identifier',
+    'appVersion',
+    'buildVersion',
+    'icon',
+    'verbose',
+    'quiet',
+    'overwrite',
+    'noOverwrite',
+    '_',
+    '$0',
+  ]);
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(raw)) {
+    if (
+      skip.has(key) ||
+      key.length === 1 ||
+      key.includes('-') ||
+      value === undefined ||
+      value === false
+    ) {
+      continue;
+    }
+    const flag =
+      '--' + key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+    const pushVal = (v: unknown) => {
+      lines.push(`  '${flag}',`);
+      lines.push(
+        `  ${JSON.stringify(typeof v === 'object' ? JSON.stringify(v) : String(v))},`,
+      );
+    };
+    if (value === true) {
+      lines.push(`  '${flag}',`);
+    } else if (Array.isArray(value)) {
+      value.forEach(pushVal);
+    } else {
+      pushVal(value);
+    }
+  }
+  return lines;
+}
+
+function scaffoldBuildAppScript(
+  options: AppOptions,
+  rawOptions: RawOptions,
+): string {
+  const appName = resolveAppName(
+    options.packager.name,
+    options.packager.targetUrl,
+  );
+  const slug = slugifyBinaryName(appName);
+  const lines = [
+    '/**',
+    ' * Build this app via Taurifier (devDependency). Equivalent to:',
+    ' *   node scripts/build-app.mjs [-p <platform>] [-a <arch>] [--bundle-targets <list>]',
+    ' * Output override: TAURIFIER_BUILD_OUT. CLI override: TAURIFIER_CLI.',
+    ' */',
+    "import { execFileSync } from 'node:child_process';",
+    "import { existsSync, readFileSync } from 'node:fs';",
+    "import path from 'node:path';",
+    "import { fileURLToPath } from 'node:url';",
+    '',
+    "const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');",
+    '',
+    'function resolveCli() {',
+    '  const candidates = [];',
+    '  if (process.env.TAURIFIER_CLI) candidates.push(process.env.TAURIFIER_CLI);',
+    "  candidates.push(path.join(root, 'node_modules', '@helix-origin-dev', 'taurifier', 'lib', 'cli.js'));",
+    '  try {',
+    "    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';",
+    "    const globalRoot = execFileSync(npm, ['root', '-g'], { encoding: 'utf8' }).trim();",
+    "    if (globalRoot) candidates.push(path.join(globalRoot, '@helix-origin-dev', 'taurifier', 'lib', 'cli.js'));",
+    '  } catch { /* fall through to the error below */ }',
+    '  for (const c of candidates) if (existsSync(c)) return c;',
+    "  throw new Error('Taurifier CLI not found. Run npm install (devDependency) or set TAURIFIER_CLI.');",
+    '}',
+    '',
+    "const version = readFileSync(path.join(root, 'VERSION'), 'utf8').trim();",
+    "const identifier = JSON.parse(readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')).identifier;",
+    `const OUT = process.env.TAURIFIER_BUILD_OUT || path.join(root, '..', ${JSON.stringify(slug + 'App')});`,
+    "const iconPath = path.join(root, 'src-tauri', 'icons', 'source.png');",
+    '',
+    'function forwardFlag(flag) {',
+    '  const i = process.argv.indexOf(flag);',
+    '  return i >= 0 && process.argv[i + 1] ? [flag, process.argv[i + 1]] : [];',
+    '}',
+    '',
+    'const args = [',
+    `  ${JSON.stringify(options.packager.targetUrl || 'https://example.com')},`,
+    '  OUT,',
+    "  '-n',",
+    `  ${JSON.stringify(appName)},`,
+    "  '--template',",
+    '  root,',
+    '  ...(existsSync(iconPath) ? [\'--icon\', iconPath] : []),',
+    "  '--app-version',",
+    '  version,',
+    "  '--identifier',",
+    '  identifier,',
+    ...scaffoldBakedArgLines(rawOptions),
+    "  '--overwrite',",
+    "  ...forwardFlag('-p'),",
+    "  ...forwardFlag('--platform'),",
+    "  ...forwardFlag('-a'),",
+    "  ...forwardFlag('--arch'),",
+    "  ...forwardFlag('--bundle-targets'),",
+    '];',
+    '',
+    'const t0 = Date.now();',
+    'try {',
+    '  execFileSync(process.execPath, [resolveCli(), ...args], {',
+    '    cwd: root,',
+    '    stdio: \'inherit\',',
+    '    timeout: 3600000,',
+    '  });',
+    "  console.log('BUILD EXIT=0 elapsed=' + Math.round((Date.now() - t0) / 1000) + 's');",
+    '} catch (e) {',
+    "  console.log('BUILD FAILED status=' + e.status + ' elapsed=' + Math.round((Date.now() - t0) / 1000) + 's');",
+    '  process.exit(1);',
+    '}',
+    '',
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * Scaffold a usable Taurifier template into `dir` (--scaffold):
+ * canonical Rust core + adblock crate + framework frontend + a
+ * complete root package.json (taurifier pinned as devDependency at
+ * this builder's version) + VERSION/.gitignore/build-app script.
+ * The scaffolded template is then built like any --template app;
+ * users customize it freely afterwards (it is theirs, in their repo).
+ */
+async function scaffoldBaseTemplate(
+  dir: string,
+  options: AppOptions,
+  rawOptions: RawOptions,
+): Promise<void> {
+  const exclude = (p: string) =>
+    !p
+      .split(path.sep)
+      .some((seg) => ['node_modules', 'target', 'gen', '.git'].includes(seg));
+  if (await fs.pathExists(dir)) {
+    const existing = await fs.readdir(dir).catch(() => []);
+    if (existing.length > 0 && !options.packager.overwrite) {
+      throw new Error(
+        `--scaffold target ${dir} is not empty. Pass --overwrite to scaffold into it anyway (existing files are kept; template files are written over them).`,
+      );
+    }
+  }
+  await fs.ensureDir(dir);
+  const appRoot = path.join(__dirname, '..', '..', 'app');
+  await fs.copy(path.join(appRoot, 'src-tauri'), path.join(dir, 'src-tauri'), {
+    overwrite: true,
+    filter: exclude,
+  });
+  await fs.copy(path.join(appRoot, 'adblock'), path.join(dir, 'adblock'), {
+    overwrite: true,
+    filter: exclude,
+  });
+  const framework = options.packager.framework ?? 'vanilla';
+  const fragment = path.join(__dirname, '..', '..', 'frameworks', framework);
+  if (!(await fs.pathExists(fragment))) {
+    throw new Error(
+      `Unsupported framework "${framework}". Supported: vanilla (default), svelte, react, vue.`,
+    );
+  }
+  await fs.copy(fragment, dir, { overwrite: true, filter: exclude });
+
+  const appName = resolveAppName(
+    options.packager.name,
+    options.packager.targetUrl,
+  );
+  const version =
+    options.packager.appVersion ?? options.packager.buildVersion ?? '0.1.0';
+  const ownPkg = JSON.parse(
+    await fs.readFile(
+      path.join(__dirname, '..', '..', 'package.json'),
+      'utf8',
+    ),
+  ) as { version: string };
+
+  const pkgPath = path.join(dir, 'package.json');
+  const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  pkg.name = slugifyBinaryName(appName);
+  pkg.version = version;
+  pkg.private = true;
+  const devDeps =
+    pkg.devDependencies && typeof pkg.devDependencies === 'object'
+      ? (pkg.devDependencies as Record<string, string>)
+      : {};
+  devDeps['@helix-origin-dev/taurifier'] = `^${ownPkg.version}`;
+  pkg.devDependencies = devDeps;
+  const scripts =
+    pkg.scripts && typeof pkg.scripts === 'object'
+      ? (pkg.scripts as Record<string, string>)
+      : {};
+  if (!scripts.typecheck) scripts.typecheck = 'tsc --noEmit';
+  scripts['build:app'] = 'node scripts/build-app.mjs';
+  pkg.scripts = scripts;
+  await fs.writeFile(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+
+  // Freeze identity in the scaffolded conf (later builder runs
+  // preserve template conf values via the user-template path).
+  const confPath = path.join(dir, 'src-tauri', 'tauri.conf.json');
+  const conf = JSON.parse(await fs.readFile(confPath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  conf.productName = appName;
+  conf.version = version;
+  conf.identifier = deriveIdentifier(options);
+  await fs.writeFile(confPath, JSON.stringify(conf, null, 2) + '\n');
+
+  await fs.writeFile(path.join(dir, 'VERSION'), version + '\n');
+  await fs.writeFile(
+    path.join(dir, '.gitignore'),
+    'node_modules/\ndist/\nsrc-tauri/target/\nsrc-tauri/gen/\n',
+  );
+  await fs.ensureDir(path.join(dir, 'scripts'));
+  await fs.writeFile(
+    path.join(dir, 'scripts', 'build-app.mjs'),
+    scaffoldBuildAppScript(options, rawOptions),
+  );
+  // Runtime defaults from the scaffold-time args, so even a plain
+  // `taurifier <url> <out> --template <dir>` build (no build-app
+  // script) starts from the intended configuration.
+  await fs.writeFile(
+    path.join(dir, 'src-tauri', 'taurifier-options.json'),
+    JSON.stringify(pickTauriOptions(options), null, 2) + '\n',
+  );
+  log.info(
+    `\nScaffolded Taurifier template at ${dir} (framework: ${framework}).\n` +
+      '    Customize it freely, then rebuild anytime with: node scripts/build-app.mjs\n',
+  );
+}
+
 export async function buildTaurifierApp(
   rawOptions: RawOptions,
 ): Promise<string> {
@@ -634,6 +955,24 @@ export async function buildTaurifierApp(
   const arch = options.packager.arch ?? process.arch;
   const triple = targetTriple(platform, arch);
   const isMobile = platform === 'android' || platform === 'ios';
+
+  // --scaffold <path>: emit a usable template into <path> first.
+  // With no targetUrl, that is the whole run (scaffold-only);
+  // with one, builds from the scaffold like a --template app.
+  let scaffoldedDir: string | null = null;
+  if (options.packager.scaffold) {
+    if (options.packager.template) {
+      throw new Error(
+        '--scaffold and --template are mutually exclusive: scaffold emits a new template, --template builds from an existing one.',
+      );
+    }
+    scaffoldedDir = path.resolve(options.packager.scaffold);
+    await scaffoldBaseTemplate(scaffoldedDir, options, rawOptions);
+    options.packager.template = scaffoldedDir;
+    if (!options.packager.targetUrl) {
+      return scaffoldedDir;
+    }
+  }
 
   // Mobile preflights fail fast with actionable messages (these run
   // before any toolchain/bootstrap work).
@@ -664,7 +1003,7 @@ export async function buildTaurifierApp(
         : `Bundled framework scaffold at ${templateDir} is missing src-tauri/tauri.conf.json.`,
     );
   }
-  if (userTemplate) {
+  if (userTemplate && !scaffoldedDir) {
     // Contract: custom templates build ON Taurifier's methods for
     // Taurifier-provided features (options descriptor, injects,
     // adblock engine) — they may improve/extend them, not replace
@@ -697,7 +1036,11 @@ export async function buildTaurifierApp(
   const workspace = getTempDir('app', 0o755);
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    CARGO_TARGET_DIR: await sharedTargetDir(templateDir),
+    CARGO_TARGET_DIR: await appTargetDir(
+      templateDir,
+      workspace,
+      Boolean(userTemplate),
+    ),
   };
   env.NPM_CONFIG_CACHE ??= path.join(sharedCacheRoot(), 'npm');
   // Lifecycle scripts (e.g. esbuild's `node install.js` via cmd.exe)
@@ -717,6 +1060,7 @@ export async function buildTaurifierApp(
 
   log.info('\nInstalling frontend dependencies (cached by npm)...');
   await installFrontendDeps(workspace, env);
+  await stageLooseFrontend(workspace, env);
 
   await applyIcon(options, workspace, env);
 
@@ -763,13 +1107,16 @@ export async function buildTaurifierApp(
     buildArgs = [platform, 'build', '--target', triple];
   } else {
     buildArgs = ['build'];
-    if (options.packager.skipBundle) {
+    // Installers are OPT-IN: without an explicit --bundle-targets the
+    // build produces only the loose app binary (`--no-bundle`) in the
+    // output folder. Self-contained installer wrappers (NSIS/MSI/DMG/
+    // deb/AppImage) hide the payload and make build/runtime issues
+    // undebuggable, so they are built only when explicitly requested
+    // (release legs pass --bundle-targets; local dev/debug builds don't).
+    if (options.packager.skipBundle || !options.packager.bundleTargets) {
       buildArgs.push('--no-bundle');
     } else {
-      buildArgs.push(
-        '--bundles',
-        options.packager.bundleTargets ?? defaultBundleTargets(platform),
-      );
+      buildArgs.push('--bundles', options.packager.bundleTargets);
     }
     if (triple !== hostTriple()) buildArgs.push('--target', triple);
   }
@@ -861,12 +1208,53 @@ export async function buildTaurifierApp(
     await fs.copy(binarySrc, path.join(outDir, binaryFile));
   }
 
+  // Proper app structure assembled IN the release dir
+  // (src-tauri/target/build/<channel>/): loader DLLs beside the exe
+  // + resources/ tree (staged loose frontend + bundle resources).
+  // The output folder then mirrors that tree — exe + internals next
+  // to it, never a portable self-contained binary. No new root
+  // folders anywhere: target/build is the canonical output.
+  const loaderArchDir = triple.startsWith('aarch64')
+    ? 'arm64'
+    : triple.startsWith('i686') || triple.startsWith('i586')
+      ? 'x86'
+      : 'x64';
+  const wvRoot = path.join(targetRoot, triple, 'release', 'build', 'webview2-com-sys');
+  const wvAltRoot = path.join(targetRoot, 'release', 'build', 'webview2-com-sys');
+  for (const root of [wvRoot, wvAltRoot]) {
+    if (!(await fs.pathExists(root))) continue;
+    for (const dir of await fs.readdir(root).catch(() => [] as string[])) {
+      const loader = path.join(root, dir, 'out', loaderArchDir, 'WebView2Loader.dll');
+      if (await fs.pathExists(loader)) {
+        await fs.copy(loader, path.join(releaseDir, 'WebView2Loader.dll'));
+        break;
+      }
+    }
+  }
+  const looseResources = path.join(workspace, 'src-tauri', 'resources');
+  if (await fs.pathExists(looseResources)) {
+    await fs.copy(looseResources, path.join(releaseDir, 'resources'), {
+      overwrite: true,
+    });
+  }
+  const releaseDlls = (await fs.readdir(releaseDir).catch(() => [] as string[])).filter(
+    (f) => f.toLowerCase().endsWith('.dll'),
+  );
+  for (const dll of releaseDlls) {
+    await fs.copy(path.join(releaseDir, dll), path.join(outDir, dll));
+  }
+  if (await fs.pathExists(path.join(releaseDir, 'resources'))) {
+    await fs.copy(path.join(releaseDir, 'resources'), path.join(outDir, 'resources'), {
+      overwrite: true,
+    });
+  }
+
   const bundleDir = path.join(releaseDir, 'bundle');
   if (await fs.pathExists(bundleDir)) {
     // Shared cargo target dirs accumulate bundles from other apps;
     // copy only this product's artifacts (<Product>_<version>_... /
     // <Product>.app).
-    await fs.copy(bundleDir, outDir, {
+    await fs.copy(bundleDir, path.join(outDir, 'bundle'), {
       overwrite: true,
       filter: (srcPath: string) => {
         const rel = path.relative(bundleDir, srcPath);

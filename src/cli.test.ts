@@ -45,6 +45,37 @@ describe('initArgs + parseArgs', () => {
     expect(args.targetUrl).toBe('https://google.com');
   });
 
+  test('name-first positional form', () => {
+    const args = parseArgs(
+      initArgs(['Example App', 'https://www.example.com', 'tmp']),
+    );
+    expect(args.name).toBe('Example App');
+    expect(args.targetUrl).toBe('https://www.example.com');
+    expect(args.out).toBe('tmp');
+  });
+
+  test('-n before URL positional still parses targetUrl', () => {
+    const args = parseArgs(
+      initArgs(['--name', 'Example App', 'https://www.example.com']),
+    );
+    expect(args.name).toBe('Example App');
+    expect(args.targetUrl).toBe('https://www.example.com');
+  });
+
+  test('bare --adguard enables the built-in engine', () => {
+    const args = parseArgs(initArgs(['https://www.example.com', '--adguard']));
+    expect(args.adguardEnabled).toBe(true);
+  });
+
+  test('scaffold name-first form without URL', () => {
+    const args = parseArgs(
+      initArgs(['--scaffold', '/tmp/tpl', 'Example App']),
+    );
+    expect(args.scaffold).toBe('/tmp/tpl');
+    expect(args.name).toBe('Example App');
+    expect(args.targetUrl).toBeUndefined();
+  });
+
   test('multi-inject', () => {
     const args = parseArgs(
       initArgs([
@@ -79,6 +110,7 @@ describe('initArgs + parseArgs', () => {
     },
     { arg: 'identifier', shortArg: '', value: 'com.example.myapp' },
     { arg: 'bundle-targets', shortArg: '', value: 'nsis,msi' },
+    { arg: 'scaffold', shortArg: '', value: '/tmp/my-template' },
     { arg: 'install-mode', shortArg: '', value: 'currentUser' },
     { arg: 'signing-identity', shortArg: '', value: 'Developer ID' },
     { arg: 'framework', shortArg: '', value: 'react' },

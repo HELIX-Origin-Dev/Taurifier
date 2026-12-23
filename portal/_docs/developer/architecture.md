@@ -28,7 +28,7 @@ Child processes are invoked without a shell (node JS entry points for npm/Tauri 
 - `navigation.rs` — internal/login-page routing and domain matching. (Google sign-in stays in-app: Tauri webviews have isolated profiles, so a system-browser hand-off can never return a session to the app.)
 - `window.rs` — main window creation: external target URL, init script (injects + zoom + context-menu suppression), navigation and `on_new_window` popup routing (internal popups navigate the main window; external open in the system browser; blocked are denied).
 - `tray.rs`, `menu.rs` — tray toggle/menu and optional menu bar.
-- `platform/{windows,macos,linux}.rs` — cfg-gated OS hooks (currently browser-args application: WebView2 supports `additional_browser_args`, WKWebView/WebKitGTK ignore by design).
+- `platform/{windows,macos,linux,android,ios}.rs` — cfg-gated OS hooks dispatched by `platform/mod.rs` (browser-args application: WebView2 supports `additional_browser_args`, WKWebView/WebKitGTK ignore by design; Android/iOS hooks are documented no-ops since mobile webviews expose no browser-args/title-bar surface — app-specific mobile operations belong in the consuming app's own android module additions). Per-platform bundle config lives in `Tauri.<platform>.toml` fragments merged over `tauri.conf.json` (the template enables Tauri's `config-toml` feature for this), and desktop-only builder surfaces are `cfg(desktop)`-gated so Android/iOS template builds compile.
 
 The Svelte frontend (`app/src/`) is build-time shell/fallback only; the main window loads the target URL directly. Remote content receives no Tauri IPC capabilities (see `capabilities/default.json`).
 

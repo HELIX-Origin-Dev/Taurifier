@@ -58,8 +58,13 @@ export function isWindowsAdmin(): boolean {
  * Will be automatically deleted on exit.
  */
 export function getTempDir(prefix: string, mode?: number): string {
+  // TAURIFIER_TMPDIR lets devDependency consumers on support hosts
+  // redirect build workspaces (e.g. off a small system/full C: drive
+  // onto a scratch disk) without changing global TEMP for the box.
+  const dir = process.env.TAURIFIER_TMPDIR || undefined;
   return tmp.dirSync({
     mode,
+    dir,
     unsafeCleanup: true, // recursively remove tmp dir on exit, even if not empty.
     prefix: `taurifier-${TMP_TIME}-${prefix}-`,
   }).name;
