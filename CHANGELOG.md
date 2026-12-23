@@ -4,6 +4,12 @@ All notable changes to **Taurifier** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `.nvmrc` updated from Node 16 to 22 (matches `engines.node >=22.12.0`); removed the legacy `.npmignore` (upstream allowlist superseded by the `files` field in package.json, which is now the single source of truth for tarball contents).
+
 ## [53.0.3] - 2026-12-22
 
 ### Fixed

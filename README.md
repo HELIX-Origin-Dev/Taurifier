@@ -10,7 +10,7 @@
 <p>
   <a href="https://github.com/HELIX-Origin-Dev/taurifier/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
   <a href="https://taurifier.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/taurifier/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
 </p>
 
 **Turn any website into a native desktop app.** Taurifier is the maintained revival of the archived [Nativefier](https://github.com/nativefier/nativefier) (52.0.0) under its new name: same command-line usage and versioning system, now building apps with **Tauri v2**. Sites load in your operating system's native webview — WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux — with its stock platform user agent, inside a small native shell (tray, menus, window options).
@@ -101,4 +101,4 @@ See the [developer documentation](https://taurifier.helix-origin.club/developer/
 
 ## History & license
 
-Taurifier continues Nativefier's versioning and changelog from `52.0.0` (first Taurifier version: `53.0.0`); the full history is preserved in [CHANGELOG.md](CHANGELOG.md). MIT-licensed, as upstream was.
+Taurifier continues Nativefier's versioning and changelog from `52.0.0` (first Taurifier version: `53.0.0`); the full history is preserved in [CHANGELOG.md](https://github.com/HELIX-Origin-Dev/taurifier/blob/main/CHANGELOG.md). MIT-licensed, as upstream was.
