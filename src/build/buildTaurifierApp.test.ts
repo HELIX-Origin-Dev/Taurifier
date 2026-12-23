@@ -1,4 +1,6 @@
-import { targetTriple } from './buildTaurifierApp';
+import * as path from 'path';
+
+import { npmCliCandidates, targetTriple } from './buildTaurifierApp';
 
 describe('targetTriple', () => {
   test('desktop platforms', () => {
@@ -30,5 +32,43 @@ describe('targetTriple', () => {
 
   test('unknown platform throws', () => {
     expect(() => targetTriple('plan9', 'x64')).toThrow(/Unsupported platform/);
+  });
+});
+
+describe('npmCliCandidates', () => {
+  test('windows layout: node_modules beside node.exe', () => {
+    const execDir = path.join('C:', 'Program Files', 'nodejs');
+    expect(npmCliCandidates(execDir, true)).toEqual([
+      path.join(execDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    ]);
+  });
+
+  test('posix layout: npm under <prefix>/lib/node_modules, not <prefix>/bin', () => {
+    const execDir = path.join(
+      '/',
+      'opt',
+      'hostedtoolcache',
+      'node',
+      '26.15.0',
+      'x64',
+      'bin',
+    );
+    const candidates = npmCliCandidates(execDir, false);
+    expect(candidates[0]).toBe(
+      path.join(
+        '/',
+        'opt',
+        'hostedtoolcache',
+        'node',
+        '26.15.0',
+        'x64',
+        'lib',
+        'node_modules',
+        'npm',
+        'bin',
+        'npm-cli.js',
+      ),
+    );
+    expect(candidates).toHaveLength(2);
   });
 });

@@ -160,15 +160,40 @@ async function run(
   }
 }
 
+/**
+ * Candidate npm-cli.js locations for a Node install whose `node`
+ * binary lives in `execDir`. The layouts differ by platform: the
+ * Windows installer puts node_modules beside node.exe, while POSIX
+ * installs (incl. actions/setup-node hostedtoolcache) put the node
+ * binary in <prefix>/bin and npm under <prefix>/lib/node_modules.
+ * Assuming the Windows layout on POSIX dies instantly with
+ * MODULE_NOT_FOUND (NH Reader v0.9.0 Linux/macOS legs, 2026-12-23).
+ */
+export function npmCliCandidates(
+  execDir: string,
+  isWindows: boolean,
+): string[] {
+  if (isWindows) {
+    return [
+      path.join(execDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    ];
+  }
+  return [
+    path.join(execDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(execDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+}
+
 /** npm's JS entry point, invoked via node directly (no shell.cmd shim). */
 function npmCliScript(): string {
-  return path.join(
+  const candidates = npmCliCandidates(
     path.dirname(process.execPath),
-    'node_modules',
-    'npm',
-    'bin',
-    'npm-cli.js',
+    IS_WINDOWS,
   );
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return candidates[0];
 }
 
 /**

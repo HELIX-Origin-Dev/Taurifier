@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.2.1] - 2026-12-23
+
+### Fixed
+
+- **POSIX npm-cli resolution:** `npmCliScript` assumed the Windows Node install layout (`<node-dir>/node_modules/npm/bin/npm-cli.js`), which does not exist on POSIX installs where the `node` binary lives in `<prefix>/bin` and npm under `<prefix>/lib/node_modules`. Every Taurifier-native desktop leg on Linux/macOS runners died instantly with `MODULE_NOT_FOUND` before compiling (found via NH Reader v0.9.0's first Taurifier-native release run; Windows legs were unaffected because the layout coincidentally matched). Resolution now probes the platform-correct candidate locations (`npmCliCandidates`, unit-tested for both layouts).
+
 ## [53.2.0] - 2026-12-23
 
 ### Added
