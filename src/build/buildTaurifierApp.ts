@@ -261,8 +261,18 @@ async function installFrontendDeps(
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
   const pkgPath = path.join(workspace, 'package.json');
+  // --legacy-peer-deps: consuming templates may carry peer ranges
+  // that npm ci tolerates from their lockfile but a fresh workspace
+  // install rejects (NH Reader: vite 8.4.5's optional sass peer
+  // ^1.70.0 vs locked sass 2.2.0 — same pairing LZ shipped green).
+  // The builder must install the template's locked tree as-is.
   const runInstall = async () =>
-    run(process.execPath, [npmCliScript(), 'install'], workspace, env);
+    run(
+      process.execPath,
+      [npmCliScript(), 'install', '--legacy-peer-deps'],
+      workspace,
+      env,
+    );
   if (!(await fs.pathExists(pkgPath))) {
     await runInstall();
     return;

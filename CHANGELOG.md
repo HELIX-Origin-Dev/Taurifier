@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.2.2] - 2026-12-23
+
+### Fixed
+
+- **Builder workspace install tolerates peer conflicts:** the builder's temp-workspace `npm install` now passes `--legacy-peer-deps`. Consuming templates may carry peer ranges that `npm ci` tolerates from their lockfile but a fresh install rejects (NH Reader v0.9.1 run: vite 8.4.5's optional peer `sass ^1.70.0` vs locked sass 2.2.0, an `ERESOLVE` kill in `installFrontendDeps` — the same pairing LZ shipped green via standalone builds). The builder installs the template's locked tree as-is.
+
 ## [53.2.1] - 2026-12-23
 
 ### Fixed
