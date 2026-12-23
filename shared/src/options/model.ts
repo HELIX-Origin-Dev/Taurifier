@@ -39,6 +39,7 @@ export interface PackagerOptions {
   iconUserSupplied?: boolean;
   framework?: string;
   template?: string;
+  scaffold?: string;
   identifier?: string;
   installMode?: string;
   name?: string;
@@ -172,6 +173,7 @@ export type RawOptions = {
   icon?: string;
   framework?: string;
   template?: string;
+  scaffold?: string;
   identifier?: string;
   ignoreCertificate?: boolean;
   ignoreGpuBlacklist?: boolean;

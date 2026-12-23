@@ -138,6 +138,9 @@ pub fn run() {
     let fast_quit = options.fast_quit;
 
     let mut builder = tauri::Builder::default();
+    // Loose-frontend `app://` protocol (see window.rs): serves
+    // resource_dir()/frontend in builder/installer layouts.
+    builder = window::register_loose_frontend_protocol(builder);
 
     #[cfg(desktop)]
     if options.single_instance {

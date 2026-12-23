@@ -33,14 +33,28 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
   const sanitizedArgs = sanitizeArgs(argv);
   const args = yargs(sanitizedArgs)
     .scriptName('taurifier')
-    .usage('$0 <targetUrl> [outputDirectory] [other options]')
+    .usage(
+      '$0 <targetUrl> [outputDirectory] [other options] | $0 "<Name>" <targetUrl> [outputDirectory] [other options]',
+    )
     .example(
       '$0 <targetUrl> -n <name>',
       'Make an app from <targetUrl> and set the application name to <name>',
     )
     .example(
+      '$0 "<Name>" <targetUrl>',
+      'Make an app named <Name> from <targetUrl> (name-first positional form)',
+    )
+    .example(
       '$0 <targetUrl> -p <platform> -a <arch>',
       'Make an app from <targetUrl> for the OS <platform> and CPU architecture <arch>',
+    )
+    .example(
+      '$0 --scaffold <path>',
+      'Scaffold a usable Taurifier template (taurifier as devDependency) into <path> and exit',
+    )
+    .example(
+      '$0 --scaffold <path> "<Name>" "<URL>" --tray --adguard',
+      'Scaffold a template for <Name> wrapping <URL> into <path> (design the frontend yourself), then build it',
     )
     .example(
       'for more examples and help...',
@@ -115,7 +129,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
     })
     .option('bundle-targets', {
       description:
-        'comma-separated Tauri bundle targets to build (e.g. nsis,msi on Windows; dmg,app on macOS; deb,appimage,rpm on Linux)',
+        'comma-separated Tauri bundle targets to build (e.g. nsis,msi on Windows; dmg,app on macOS; deb,appimage,rpm on Linux). Optional: when omitted, only the loose app binary is built (no self-contained installer) so output stays directly debuggable',
       type: 'string',
     })
     .option('skip-bundle', {
@@ -123,6 +137,11 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       description:
         'build only the app binary, without creating platform installers/bundles',
       type: 'boolean',
+    })
+    .option('scaffold', {
+      description:
+        'scaffold a usable Taurifier template into the given path (canonical Rust core + framework frontend + complete package.json with taurifier pinned as a devDependency + build-app script), then customize it freely. With a targetUrl positional also given, builds from the scaffold afterwards; with none, emits the template and exits. Mutually exclusive with --template',
+      type: 'string',
     })
     .option('install-mode', {
       choices: ['currentUser', 'perMachine'],
@@ -171,6 +190,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
         'identifier',
         'bundle-targets',
         'skip-bundle',
+        'scaffold',
         'catalogue',
         'options-file',
         'framework',
@@ -340,7 +360,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
     })
     .option('adguard', {
       description:
-        'path to an ad-filter rules file layered over the built-in adblock engine lists (EasyList + EasyPrivacy + HELIX supplement); pass multiple times. Passing any file also enables the engine',
+        'path to an ad-filter rules file layered over the built-in adblock engine lists (EasyList + EasyPrivacy + HELIX supplement); pass multiple times. Passing any file also enables the engine; bare --adguard (no files) enables the built-in engine only',
       string: true,
       type: 'array',
     })
@@ -573,11 +593,39 @@ export function parseArgs(args: yargs.Argv<RawOptions>): RawOptions {
   // In yargs, the _ property of the parsed args is an array of the positional args
   // https://github.com/yargs/yargs/blob/master/docs/examples.md#and-non-hyphenated-options-too-just-use-argv_
   // So try to extract the targetUrl and outputDirectory from these
-  parsed.targetUrl = parsed._.length > 0 ? parsed._[0].toString() : undefined;
-  parsed.out = parsed._.length > 1 ? (parsed._[1] as string) : undefined;
+  // Positional forms (name may come from -n anywhere, or lead):
+  //   <targetUrl> [outputDirectory]            (classic)
+  //   --name "<Name>" <targetUrl> [output]     (flag anywhere)
+  //   "<Name>" <targetUrl> [outputDirectory]   (name-first)
+  //   --scaffold <path> ["<Name>" ["<URL>"]]   (scaffold forms)
+  // A first positional that is not URL-like (full URL or bare
+  // domain: contains a dot, no spaces) is the app name.
+  const positionals = parsed._.map((p) => p.toString());
+  const isUrlLike = (s: string): boolean => {
+    try {
+      new URL(s);
+      return true;
+    } catch {
+      return /^[^\s]+\.[^\s]+$/.test(s);
+    }
+  };
+  if (positionals.length > 0 && !isUrlLike(positionals[0])) {
+    parsed.name = parsed.name ?? positionals[0];
+    parsed.targetUrl = positionals.length > 1 ? positionals[1] : undefined;
+    parsed.out = positionals.length > 2 ? positionals[2] : undefined;
+  } else {
+    parsed.targetUrl = positionals[0];
+    parsed.out = positionals[1];
+  }
 
-  if (!parsed.targetUrl) {
+  if (!parsed.targetUrl && !parsed.scaffold) {
     throw new Error('ERROR: Taurifier must be called with a targetUrl.\n');
+  }
+
+  // Bare --adguard (present, no files) enables the built-in engine
+  // with no extra rule files — same intent as --adguard-enabled.
+  if (Array.isArray(parsed.adguard) && parsed.adguard.length === 0) {
+    parsed.adguardEnabled = true;
   }
 
   parsed.noOverwrite = parsed['no-overwrite'] = !parsed.overwrite;

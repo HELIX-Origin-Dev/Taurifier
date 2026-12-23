@@ -212,9 +212,12 @@ export function pickTauriOptions(options: AppOptions): Record<string, unknown> {
   };
 }
 
+// NOTE: 'dist' is intentionally NOT excluded — templates may ship a
+// prebuilt frontend with a hash stamp (scripts/build-frontend.mjs
+// hash-gates rebuilds on frontend inputs), letting release legs reuse
+// one frontend build instead of rebuilding per leg/workspace.
 const EXCLUDED_TEMPLATE_DIRS = new Set([
   'node_modules',
-  'dist',
   'target',
   'gen',
   '.git',
@@ -387,13 +390,31 @@ export async function prepareTauriApp(
   if (Object.keys(conf).length === 0) {
     throw new Error(`Could not parse tauri.conf.json at ${confPath}`);
   }
-  conf.productName = resolveAppName(
-    options.packager.name,
-    options.packager.targetUrl,
-  );
+  // User templates are the source of truth for identity: preserve
+  // their conf productName/version/identifier unless the matching
+  // CLI arg was explicitly given. (Deriving a fresh identifier per
+  // build silently forks app-data identity away from standalone
+  // `tauri build` runs of the same template — fresh settings/login
+  // on every builder-produced install.)
+  const isUserTemplate = Boolean(options.packager.template);
+  const confProductName =
+    typeof conf.productName === 'string' ? conf.productName : undefined;
+  const confVersion = typeof conf.version === 'string' ? conf.version : undefined;
+  const confIdentifier =
+    typeof conf.identifier === 'string' ? conf.identifier : undefined;
+  conf.productName =
+    options.packager.name ??
+    (isUserTemplate ? confProductName : undefined) ??
+    resolveAppName(options.packager.name, options.packager.targetUrl);
   conf.version =
-    options.packager.appVersion ?? options.packager.buildVersion ?? '0.1.0';
-  conf.identifier = deriveIdentifier(options);
+    options.packager.appVersion ??
+    options.packager.buildVersion ??
+    (isUserTemplate ? confVersion : undefined) ??
+    '0.1.0';
+  conf.identifier =
+    options.packager.identifier ??
+    (isUserTemplate ? confIdentifier : undefined) ??
+    deriveIdentifier(options);
   const bundle = isRecord(conf.bundle) ? { ...conf.bundle } : {};
   if (options.packager.installMode) {
     const windows = isRecord(bundle.windows) ? { ...bundle.windows } : {};
