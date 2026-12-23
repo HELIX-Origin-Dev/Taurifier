@@ -1,6 +1,6 @@
 {
   "name": "@helix-origin-dev/taurifier",
-  "version": "53.2.0",
+  "version": "53.0.2",
   "files": [
     "lib",
     "shared/lib",
