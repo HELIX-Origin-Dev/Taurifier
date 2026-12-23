@@ -576,12 +576,20 @@ async function ensureRustTarget(
 }
 
 /**
- * App binary output dir: <app>/src-tauri/target/build — Cargo's own
- * layout puts release binaries in target/build/release/** and
- * debug binaries in target/build/debug/** under it. User templates
- * build into their own repo tree (persistent + inspectable);
- * generated wraps build into the workspace copy. An explicit
- * CARGO_TARGET_DIR env still wins (release legs may override).
+ * App binary output dir: <app>/src-tauri/target — Cargo's own layout
+ * puts release binaries in target/release/** and debug binaries in
+ * target/debug/** under it (the organized per-channel dirs). User
+ * templates build into their own repo tree (persistent +
+ * inspectable); generated wraps build into the workspace copy. An
+ * explicit CARGO_TARGET_DIR env still wins (release legs may
+ * override).
+ *
+ * The redirect lives ONLY here, as an env var for builder-driven
+ * desktop builds. Never put it in .cargo/config.toml: a config-level
+ * target-dir redirect also applies to standalone mobile builds,
+ * where Tauri's CLI computes the Rust library path under the
+ * standard target/<triple>/<channel> layout and then cannot find
+ * libapp_lib.a (NH iOS archive kill, reproduced in the lab).
  */
 async function appTargetDir(
   templateDir: string,
@@ -590,7 +598,7 @@ async function appTargetDir(
 ): Promise<string> {
   if (process.env.CARGO_TARGET_DIR) return process.env.CARGO_TARGET_DIR;
   const root = isUserTemplate ? templateDir : workspace;
-  return path.join(root, 'src-tauri', 'target', 'build');
+  return path.join(root, 'src-tauri', 'target');
 }
 
 /**
@@ -1282,11 +1290,11 @@ export async function buildTaurifierApp(
   }
 
   // Proper app structure assembled IN the release dir
-  // (src-tauri/target/build/<channel>/): loader DLLs beside the exe
+  // (src-tauri/target/<channel>/): loader DLLs beside the exe
   // + resources/ tree (staged loose frontend + bundle resources).
   // The output folder then mirrors that tree — exe + internals next
   // to it, never a portable self-contained binary. No new root
-  // folders anywhere: target/build is the canonical output.
+  // folders anywhere: target/<channel> is the canonical output.
   const loaderArchDir = triple.startsWith('aarch64')
     ? 'arm64'
     : triple.startsWith('i686') || triple.startsWith('i586')

@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.2.3] - 2026-12-23
+
+### Fixed
+
+- **Build output root is `src-tauri/target/<channel>` (not `target/build/<channel>`):** the builder's `CARGO_TARGET_DIR` now points at `<app>/src-tauri/target`, so release/debug binaries land in the standard organized `target/release` / `target/debug` dirs — the layout standalone desktop builds already use. The canonical template's `.cargo/config.toml` target-dir redirect (the old `target/build` mechanism) is removed: a config-level redirect also hijacked standalone mobile builds, where Tauri's CLI computes the Rust library path under the standard layout and archives failed with "Library not found" (NH iOS/Android). The redirect lives only in the builder env for builder-driven desktop builds, so organized desktop output and working mobile builds coexist.
+
 ## [53.2.2] - 2026-12-23
 
 ### Fixed
