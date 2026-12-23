@@ -273,7 +273,17 @@ async function installFrontendDeps(
   const cliLoads = async (nmDir: string): Promise<boolean> => {
     // Probe the native-binding loader directly: requiring tauri.js
     // would execute the CLI main instead of just loading bindings.
-    const cliJs = path.join(nmDir, '@tauri-apps', 'cli', 'index.js');
+    const wsCliJs = path.join(nmDir, '@tauri-apps', 'cli', 'index.js');
+    const ownCliJs = path.join(
+      __dirname,
+      '..',
+      '..',
+      'node_modules',
+      '@tauri-apps',
+      'cli',
+      'index.js',
+    );
+    const cliJs = (await fs.pathExists(wsCliJs)) ? wsCliJs : ownCliJs;
     if (!(await fs.pathExists(cliJs))) return false;
     try {
       await run(
@@ -337,9 +347,30 @@ async function installFrontendDeps(
   }
 }
 
-/** Tauri CLI's JS entry point inside a workspace's node_modules. */
+/**
+ * Tauri CLI's JS entry point: the workspace template's own install
+ * when present, otherwise the builder's bundled dependency — so
+ * consuming templates need not carry @tauri-apps/cli themselves
+ * (devDependency use: Taurifier satisfies it).
+ */
 function tauriCliScript(workspace: string): string {
-  return path.join(workspace, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
+  const ws = path.join(
+    workspace,
+    'node_modules',
+    '@tauri-apps',
+    'cli',
+    'tauri.js',
+  );
+  if (fs.existsSync(ws)) return ws;
+  return path.join(
+    __dirname,
+    '..',
+    '..',
+    'node_modules',
+    '@tauri-apps',
+    'cli',
+    'tauri.js',
+  );
 }
 
 export function targetTriple(platform: string, arch: string): string {
@@ -887,6 +918,10 @@ async function scaffoldBaseTemplate(
       ? (pkg.devDependencies as Record<string, string>)
       : {};
   devDeps['@helix-origin-dev/taurifier'] = `^${ownPkg.version}`;
+  // Taurifier satisfies the Tauri CLI itself (bundled dependency +
+  // fallback resolution in tauriCliScript): scaffolded templates
+  // don't carry @tauri-apps/cli of their own.
+  delete devDeps['@tauri-apps/cli'];
   pkg.devDependencies = devDeps;
   const scripts =
     pkg.scripts && typeof pkg.scripts === 'object'
@@ -894,6 +929,9 @@ async function scaffoldBaseTemplate(
       : {};
   if (!scripts.typecheck) scripts.typecheck = 'tsc --noEmit';
   scripts['build:app'] = 'node scripts/build-app.mjs';
+  // No local @tauri-apps/cli in scaffolded templates (Taurifier
+  // bundles it) — drop the fragment's bare `tauri` script alias.
+  delete scripts.tauri;
   pkg.scripts = scripts;
   await fs.writeFile(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 

@@ -12,6 +12,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.2.0] - 2026-12-23
+
+### Added
+
+- **Taurifier bundles `@tauri-apps/cli`:** the CLI is now Taurifier's own dependency with builder-side fallback resolution (workspace install first, bundled copy second), so consuming templates no longer need to carry `@tauri-apps/cli` themselves — that is the point of taking Taurifier as a devDependency: it satisfies the build tooling it uses. Scaffolded templates accordingly omit `@tauri-apps/cli` (and the bare `tauri` script) from their generated `package.json`. NH keeps its copy only until its android/iOS legs migrate from standalone CLI to the builder.
+- Dependabot ignore for `yargs >=18` (ESM-only; Taurifier is CommonJS and Jest cannot parse its entry — revisit with a deliberate ESM migration).
+
+### Changed
+
+- Jest + `@types/jest` major update via Dependabot PR (manual review path, all checks green).
+
 ## [53.1.0] - 2026-12-23
 
 ### Added

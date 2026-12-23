@@ -1,6 +1,6 @@
 {
   "name": "@helix-origin-dev/taurifier",
-  "version": "53.0.1",
+  "version": "53.2.0",
   "files": [
     "lib",
     "shared/lib",
@@ -69,6 +69,7 @@
     "watch": "npx concurrently \"npm:*:watch\""
   },
   "dependencies": {
+    "@tauri-apps/cli": "^2.0.0",
     "@resvg/resvg-js": "^2.6.0",
     "axios": "^1.22.0",
     "fs-extra": "^11.2.0",
