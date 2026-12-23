@@ -52,13 +52,13 @@ taurifier 'https://web.whatsapp.com'
 # developers can equivalently run: node lib/cli.js 'https://web.whatsapp.com'
 ```
 
-Taurifier infers the app name (your `--name`, else the site host) and icon (your `--icon` override wins; otherwise the icon engine discovers the site's icon live from the icons repo's definitions, falling back to provider search and finally the bundled Taurifier icon), then builds installers (MSI + NSIS on Windows, DMG/`.app` on macOS, DEB/AppImage/RPM on Linux) plus the raw binary into `<output>/<Name>-tauri/`. There are **no Docker or Snap builds of Taurifier** — the npm package, the release tarball, and the clone above are the supported install paths.
+Taurifier infers the app name (your `--name`, else the site host) and icon (your `--icon` override wins; otherwise the icon engine discovers the site's icon live from the icons repo's definitions, falling back to provider search and finally the bundled Taurifier icon), then builds the app into `src-tauri/target/build/<channel>/` (exe + loader DLLs + loose `resources/` internals, mirrored to `<output>/<Name>-tauri/`) and builds installers (MSI + NSIS on Windows, DMG/`.app` on macOS, DEB/AppImage/RPM on Linux) only when `--bundle-targets` is given — a portable self-contained exe is never the product, since the installer (including its Portable mode) ships the proper app structure. There are **no Docker or Snap builds of Taurifier** — the npm package, the release tarball, and the clone above are the supported install paths.
 
 ## Features
 
 - Same CLI syntax as Nativefier: `taurifier <targetUrl> [outputDirectory] [options]`
 - Tray, menus, window sizing/position, single-instance, zoom, inject CSS/JS (`--inject`)
-- **Framework choice** (`--framework`: vanilla default, svelte, react, vue) for the generated app workspace — generate, then redesign freely; stock Tauri installers by default
+- **Framework choice** (`--framework`: vanilla default, svelte, react, vue) for the generated app workspace — generate, then redesign freely; stock Tauri installers only when `--bundle-targets` is given
 - **Per-platform template core:** cfg-gated Rust modules for windows/macos/linux/android/ios plus per-platform `Tauri.<platform>.toml` config fragments, so desktop and mobile targets build from one template without leaking each other's constraints
 - **Catalogue profiles** (`--catalogue <app>`): premade per-site options + inject fixes from the separate catalogue repo, via CLI or the programmatic API
 - Internal/external URL routing (`--internal-urls` opt-in per site), proxy support, downloads (`--file-download-options`), deep links (`--protocol`), autostart, updater, Discord Rich Presence
@@ -80,6 +80,15 @@ taurifier https://example.com --framework react --file-download-options '{"saveA
 
 # Binary only, no installers (fast iteration)
 taurifier https://example.com --skip-bundle
+
+# Name-first form (name positional, no --name arg needed)
+taurifier "Example App" "https://www.example.com" --tray
+
+# Scaffold a usable template (taurifier as devDependency) and customize it yourself
+taurifier --scaffold ./my-app "Example App" "https://www.example.com" --tray --adguard
+
+# Scaffold only — emit the template and exit
+taurifier --scaffold ./my-app
 ```
 
 ## See it in action
