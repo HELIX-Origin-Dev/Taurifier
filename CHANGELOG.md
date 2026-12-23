@@ -6,8 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.0.4] - 2026-12-23
+
 ### Fixed
 
+- **Template platform parity:** the canonical Rust core now carries the full per-OS module set — `platform/{windows,macos,linux,android,ios}.rs` dispatched by `platform/mod.rs` (Android/iOS hooks are documented no-ops; app-specific mobile operations belong in the consuming app's android module) — mirroring the LZ Launcher template, which gained the matching iOS module and Android hook parity in the same pass.
+- **Per-platform template config:** `Tauri.{windows,macos,linux,android,ios}.toml` fragments ship in the template and the `config-toml` feature is enabled on `tauri`/`tauri-build`, so per-platform bundle icons/targets actually merge over `tauri.conf.json`; desktop-only builder surfaces (`fullscreen`, `always_on_top`, `decorations`) are gated to desktop targets.
+- **Release workflow:** retired release-autofix jobs removed (the machinery stays dormant in helix-test-lab); genuine-failure reporting is unchanged.
 - `.nvmrc` updated from Node 16 to 22 (matches `engines.node >=22.12.0`); removed the legacy `.npmignore` (upstream allowlist superseded by the `files` field in package.json, which is now the single source of truth for tarball contents).
 
 ## [53.0.3] - 2026-12-22

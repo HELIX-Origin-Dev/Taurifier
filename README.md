@@ -59,6 +59,7 @@ Taurifier infers the app name (your `--name`, else the site host) and icon (your
 - Same CLI syntax as Nativefier: `taurifier <targetUrl> [outputDirectory] [options]`
 - Tray, menus, window sizing/position, single-instance, zoom, inject CSS/JS (`--inject`)
 - **Framework choice** (`--framework`: vanilla default, svelte, react, vue) for the generated app workspace — generate, then redesign freely; stock Tauri installers by default
+- **Per-platform template core:** cfg-gated Rust modules for windows/macos/linux/android/ios plus per-platform `Tauri.<platform>.toml` config fragments, so desktop and mobile targets build from one template without leaking each other's constraints
 - **Catalogue profiles** (`--catalogue <app>`): premade per-site options + inject fixes from the separate catalogue repo, via CLI or the programmatic API
 - Internal/external URL routing (`--internal-urls` opt-in per site), proxy support, downloads (`--file-download-options`), deep links (`--protocol`), autostart, updater, Discord Rich Presence
 - Programmatic API with full parity: `buildTaurifierApp(options)` (legacy callback style also exported)
