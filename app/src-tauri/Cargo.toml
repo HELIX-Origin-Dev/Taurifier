@@ -1,6 +1,6 @@
 [package]
 name = "taurifier-app"
-version = "53.2.3"
+version = "53.2.4"
 description = "Taurifier-wrapped web app (Tauri v2 template)"
 authors = ["HELIX Origin"]
 license = "MIT"

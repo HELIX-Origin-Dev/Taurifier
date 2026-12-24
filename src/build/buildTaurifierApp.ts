@@ -1334,7 +1334,7 @@ export async function buildTaurifierApp(
   if (await fs.pathExists(bundleDir)) {
     // Shared cargo target dirs accumulate bundles from other apps;
     // copy only this product's artifacts (<Product>_<version>_... /
-    // <Product>.app).
+    // <Product>-<version>-... (rpm naming) / <Product>.app).
     await fs.copy(bundleDir, path.join(outDir, 'bundle'), {
       overwrite: true,
       filter: (srcPath: string) => {
@@ -1348,7 +1348,8 @@ export async function buildTaurifierApp(
         } catch {
           return false;
         }
-        return path.basename(rel).startsWith(`${appName}_`);
+        const base = path.basename(rel);
+        return base.startsWith(`${appName}_`) || base.startsWith(`${appName}-`);
       },
     });
   }

@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.2.4] - 2026-12-24
+
+### Fixed
+
+- **Builder bundle copy keeps hyphenated RPM artifacts:** the post-build bundle filter accepted only `<Product>_<version>_...` filenames, so Linux RPMs (`<Product>-<version>-<release>.<arch>.rpm`) were produced in the workspace but dropped from the output directory (NH Reader Linux x64 shipped without its `.rpm` while deb/AppImage succeeded). The filter now also accepts the `<Product>-` prefix, matching Tauri's RPM naming alongside deb/AppImage/DMG/NSIS/MSI.
+
 ## [53.2.3] - 2026-12-23
 
 ### Fixed
