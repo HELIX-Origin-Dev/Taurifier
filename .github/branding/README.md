@@ -2,7 +2,7 @@
 
 Official branding assets for **taurifier** by **HELIX Origin**.
 
-![taurifier Banner](banners/readme-banner-1280x320-dark.png)
+![taurifier Banner](banners/readme-banner-1280x320-dark.stamped.png)
 
 Banners, social images and DMG backgrounds ship in **two variants** — `-dark` and `-light` —
 for dark and light surfaces (the project portals select by theme). Logos and icons are
@@ -50,10 +50,10 @@ version numbers, or account claims, so they never go stale.
 
 | File | Format / Sizes | Best Used For |
 | --- | --- | --- |
-| `logo/taurifier-logo-dark.svg` | Scalable SVG (`512x512` viewBox) | Docs favicons, web headers, embeds |
-| `logo/taurifier-master-dark.png` | Lossless PNG (`1024x1024`) | Print, high-DPI press assets |
-| `logo/taurifier-dark.ico`, `logo/favicon-dark.ico` | Multi-frame ICO (`16`–`256` px) | Windows shortcuts, browser favicons |
-| `logo/png/taurifier-{N}x{N}-dark.png` | `16`, `24`, `32`, `48`, `64`, `128`, `180`, `192`, `256`, `512`, `1024` px | App icons, Apple touch icon, web manifests |
+| `logo/taurifier-logo.svg` | Scalable SVG (`512x512` viewBox) | Docs favicons, web headers, embeds |
+| `logo/taurifier-master.png` | Lossless PNG (`1024x1024`) | Print, high-DPI press assets |
+| `logo/taurifier.ico`, `logo/favicon.ico` | Multi-frame ICO (`16`–`256` px) | Windows shortcuts, browser favicons |
+| `logo/png/taurifier-{N}x{N}.png` | `16`, `24`, `32`, `48`, `64`, `128`, `180`, `192`, `256`, `512`, `1024` px | App icons, Apple touch icon, web manifests |
 
 ### 2. Platform Banners (`banners/`)
 
@@ -72,7 +72,7 @@ version numbers, or account claims, so they never go stale.
 | `github-social-preview-1280x640` | `1280 x 640` | `2:1` | GitHub repository social preview *(dark copy also at `.github/social-preview.png`)* |
 | `og-card-1200x630` | `1200 x 630` | `1.91:1` | OpenGraph (`og:image`), Discord embeds, LinkedIn |
 | `twitter-card-1200x675` | `1200 x 675` | `16:9` | X / Twitter `summary_large_image` share card |
-| `avatar-512x512` & `avatar-1024x1024` | `512 x 512`, `1024 x 1024` | `1:1` | Circular-safe social & press avatars |
+| `avatar-512x512` & `avatar-1024x1024` (single variant) | `512 x 512`, `1024 x 1024` | `1:1` | Circular-safe social & press avatars (upscaled master copies) |
 
 ### 4. Installer Art (`dmg/`)
 
