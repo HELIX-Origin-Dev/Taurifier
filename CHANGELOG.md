@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [53.2.6] - 2026-12-24
+
+### Changed
+
+- **Canonical template PE metadata:** `app/src-tauri/tauri.conf.json` now sets bundle publisher/copyright and short/long descriptions, so scaffolded apps ship Windows binaries with complete version metadata (CompanyName/LegalCopyright populated instead of empty) alongside the productName/version-derived FileDescription/ProductVersion.
+
 ## [53.2.5] - 2026-12-24
 
 ### Added
