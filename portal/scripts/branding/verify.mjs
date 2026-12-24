@@ -11,7 +11,7 @@
  * Resolves the spec exactly like generate.mjs (toolkit specs/<repo>.json,
  * optional brandingDir guard) and asserts:
  *   - spec brandingDir (if declared) matches the resolved repo
- *   - logo/banner/social files exist in both variants
+ *   - dark logo files exist; banner/social files exist in both variants
  *   - .ico frames parse and carry PNG payloads at the declared sizes
  *   - .icns header/entries parse (OSTypes + PNG IHDR dimensions)
  *   - Android res tree complete per density + adaptive-icon XML present
@@ -72,11 +72,11 @@ check(fs.existsSync(kit), `branding kit not found: ${kit}`);
 const exists = (p, label) => check(fs.existsSync(path.join(kit, p)), `missing ${label ?? p}`);
 const name = spec.name;
 
-// variant assets
+// variant assets: logos/icons dark-only; banners/socials (+dmg) in both variants
+exists(`logo/${name}-logo-dark.svg`);
+exists(`logo/${name}-master-dark.png`);
+exists(`logo/${name}-dark.ico`);
 for (const v of ['dark', 'light']) {
-  exists(`logo/${name}-logo-${v}.svg`);
-  exists(`logo/${name}-master-${v}.png`);
-  exists(`logo/${name}-${v}.ico`);
   exists(`banners/readme-banner-1280x320-${v}.png`);
   exists(`social/github-social-preview-1280x640-${v}.png`);
   exists(`social/avatar-512x512-${v}.png`);

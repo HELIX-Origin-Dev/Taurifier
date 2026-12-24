@@ -4,7 +4,7 @@ Spec-driven **complete branding kit** generator. Give it a project brand
 spec and it writes the whole kit into `<repo>/.github/branding/`:
 
 - **Logos** — SVG + 1024 master PNG + PNG set (16–1024) + multi-frame ICO,
-  in **dark and light variants** (for theme-switching portals)
+  **dark only** (canonical; dark/light applies to banners/socials only)
 - **Banners** — README header, X/Twitter, LinkedIn, Discord, YouTube
 - **Social cards** — GitHub preview (1280×640), OpenGraph, X card, avatars.
   Brand-only by design: no UI screenshots, version numbers, or claims that
@@ -91,7 +91,7 @@ Spec shape:
   "palettes": { "dark": { "accent": "#38BDF8" } },
   "logoOps": {
     "dark": [ /* 128×128 design-space ops: tile frame first, then glyph */ ],
-    "light": [ /* same mark, light-surface colors */ ]
+    "light": [ /* ignored for logos (dark-only); kept for spec compatibility */ ]
   }
 }
 ```
@@ -110,9 +110,10 @@ overridden per project.
 
 ## Notes
 
-- **Every image ships dark + light.** Portals pick by theme. The
-  canonical drop-ins (`.github/social-preview.png`, `logo/favicon.ico`,
-  platform bundles) are the dark variant.
+- **Logos and icons ship dark only; banners, social images and DMG
+  backgrounds ship dark + light.** Portals pick banners/socials by
+  theme. The canonical drop-ins (`.github/social-preview.png`,
+  `logo/favicon.ico`) are the dark variant.
 - **ICO files are dark-only.** An ICO cannot reliably follow the OS
   light/dark setting; system-aware switching belongs to the host app's
   resource layer (Windows resource DLL, macOS asset catalogs, Android

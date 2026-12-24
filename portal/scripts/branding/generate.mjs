@@ -30,7 +30,7 @@
  * interrupted run never touches external repos. `--no-copy` stops after
  * staging. Kit contents:
  *
- *   - logos/banners/social cards/avatars/dmg backgrounds in both variants (-dark/-light)
+ *   - logos in dark only; banners/social cards/avatars/dmg backgrounds in both variants (-dark/-light)
  *   - canonical drop-ins (.github/social-preview.png, logo/favicon.ico)
  *   - platform icon bundles under icons/:
  *       windows/  icon.ico (+ PNG)          — single dark variant; OS
@@ -195,9 +195,7 @@ function loadSpec(specPath) {
   for (const key of ['name', 'tagline', 'footer', 'logoOps']) {
     if (!spec[key]) throw new Error(`brand spec: "${key}" is required`);
   }
-  for (const variant of VARIANTS) {
-    if (!spec.logoOps[variant]) throw new Error(`brand spec: logoOps.${variant} is required`);
-  }
+  if (!spec.logoOps.dark) throw new Error('brand spec: logoOps.dark is required');
   return spec;
 }
 
@@ -263,18 +261,21 @@ async function main() {
 
   log(`targeted sections: ${[...sections].join(', ')} | variants: ${variants.join(', ')}`);
 
-  // ── 1. variant assets: logo, banners, social cards, avatars ───────────
-  for (const variant of variants) {
-    const suffix = `-${variant}`;
-    log(`── ${variant} variant ──`);
-
-    if (sections.has('logo')) {
+  // ── 1. assets: dark-only logos; per-variant banners/socials ───────────
+  // Logos and icons are dark-only (canonical). Dark/light variants
+  // exist only for banners, social images, avatars and DMG art,
+  // which portals select by theme.
+  if (sections.has('logo')) {
+    if (!variants.includes('dark')) {
+      log('note: --variant light requested; logos are dark-only, generating the dark logo set');
+    }
+    const suffix = '-dark';
     fs.writeFileSync(
       path.join(logoDir, `${spec.name}-logo${suffix}.svg`),
-      sceneToSvg({ w: 512, h: 512, ops: logoAt(512, 0, 0, spec.logoOps[variant]) })
+      sceneToSvg({ w: 512, h: 512, ops: logoAt(512, 0, 0, spec.logoOps.dark) })
     );
     const master = path.join(logoDir, `${spec.name}-master${suffix}.png`);
-    await rasterize(avatarScene(1024, spec, variant), master, engine);
+    await rasterize(avatarScene(1024, spec, 'dark'), master, engine);
     for (const size of PNG_SIZES) {
       await resizePngSquare(master, path.join(pngDir, `${spec.name}-${size}x${size}${suffix}.png`), size, engine);
     }
@@ -285,7 +286,11 @@ async function main() {
     const ico = buildIcoBuffer(frames);
     fs.writeFileSync(path.join(logoDir, `${spec.name}${suffix}.ico`), ico);
     fs.writeFileSync(path.join(logoDir, `favicon${suffix}.ico`), ico);
-    }
+  }
+
+  for (const variant of variants) {
+    const suffix = `-${variant}`;
+    log(`── ${variant} variant ──`);
 
     if (sections.has('banners')) for (const t of BANNERS) {
       await rasterize(bannerScene(t.width, t.height, spec, variant), path.join(bannerDir, `${t.file}${suffix}.png`), engine);
@@ -305,7 +310,7 @@ async function main() {
       log(`⊘ ${variant} dmg skipped (spec.dmg not true)`);
     }
   }
-  log('✓ logo / banner / social / dmg variants');
+  log('✓ logo (dark) / banner / social / dmg variants');
 
   // ── 2. canonical dark drop-ins ─────────────────────────────────────────
   if (sections.has('dropins')) {
@@ -495,8 +500,9 @@ Official branding assets for **${spec.name}** by **HELIX Origin**.
 
 ![${spec.name} Banner](banners/readme-banner-1280x320-dark.png)
 
-Every image ships in **two variants** — \`-dark\` and \`-light\` — for dark and
-light surfaces (the project portals select by theme). The drop-in files
+Banners, social images and DMG backgrounds ship in **two variants** — \`-dark\` and \`-light\` —
+for dark and light surfaces (the project portals select by theme). Logos and icons are
+**dark only**. The drop-in files
 \`.github/social-preview.png\` and \`logo/favicon.ico\` are the dark variant.
 
 Social cards are **brand-only** (mark + feature panel) — no UI screenshots,
@@ -512,10 +518,10 @@ ${paletteGuide}
 
 | File | Format / Sizes | Best Used For |
 | --- | --- | --- |
-| \`logo/${spec.name}-logo-{dark,light}.svg\` | Scalable SVG (\`512x512\` viewBox) | Docs favicons, web headers, embeds |
-| \`logo/${spec.name}-master-{dark,light}.png\` | Lossless PNG (\`1024x1024\`) | Print, high-DPI press assets |
-| \`logo/${spec.name}-{dark,light}.ico\`, \`logo/favicon{,-light}.ico\` | Multi-frame ICO (\`16\`–\`256\` px) | Windows shortcuts, browser favicons |
-| \`logo/png/${spec.name}-{N}x{N}-{dark,light}.png\` | \`16\`, \`24\`, \`32\`, \`48\`, \`64\`, \`128\`, \`180\`, \`192\`, \`256\`, \`512\`, \`1024\` px | App icons, Apple touch icon, web manifests |
+| \`logo/${spec.name}-logo-dark.svg\` | Scalable SVG (\`512x512\` viewBox) | Docs favicons, web headers, embeds |
+| \`logo/${spec.name}-master-dark.png\` | Lossless PNG (\`1024x1024\`) | Print, high-DPI press assets |
+| \`logo/${spec.name}-dark.ico\`, \`logo/favicon-dark.ico\` | Multi-frame ICO (\`16\`–\`256\` px) | Windows shortcuts, browser favicons |
+| \`logo/png/${spec.name}-{N}x{N}-dark.png\` | \`16\`, \`24\`, \`32\`, \`48\`, \`64\`, \`128\`, \`180\`, \`192\`, \`256\`, \`512\`, \`1024\` px | App icons, Apple touch icon, web manifests |
 
 ### 2. Platform Banners (\`banners/\`)
 
