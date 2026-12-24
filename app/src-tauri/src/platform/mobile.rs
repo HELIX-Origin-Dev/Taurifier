@@ -1,10 +1,13 @@
-//! iOS-only platform hooks (WKWebView on iOS).
+//! Mobile platform hooks (Android + iOS).
 //!
-//! The iOS webview exposes no browser-process argument surface and
+//! Android and iOS share the exact same hook surface here: the
+//! mobile webviews expose no browser-process argument surface and
 //! no title-bar styling, so both hooks are no-ops by design
-//! (documented limitation, mirroring the android module). This
-//! module exists from the start so iOS-specific support lands here
-//! instead of leaking into the macOS module (separate target_os).
+//! (documented limitation). One module serves both targets; split
+//! it into per-OS modules only when Android and iOS behavior here
+//! actually diverges. App-specific mobile operations (intents on
+//! Android, permissions on iOS) belong in the consuming app's own
+//! additions, not the shared template core.
 
 use tauri::{webview::WebviewWindowBuilder, Manager};
 

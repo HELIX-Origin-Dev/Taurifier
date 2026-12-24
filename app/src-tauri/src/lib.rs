@@ -101,7 +101,7 @@ fn install_crash_hook(endpoint: Option<String>) {
 
 /// Convert a Taurifier shortcut key string ("ctrl+shift+enter") to a
 /// Tauri accelerator ("Ctrl+Shift+Enter").
-#[cfg_attr(not(desktop), allow(dead_code))]
+#[cfg(desktop)]
 fn to_accelerator(key: &str) -> String {
     key.split('+')
         .map(|part| {

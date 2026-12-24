@@ -6,10 +6,10 @@
 pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
-#[cfg(target_os = "android")]
-pub mod android;
-#[cfg(target_os = "ios")]
-pub mod ios;
+// Android and iOS share one module while their hooks are identical
+// no-ops; split only when their behavior here diverges.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub mod mobile;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
@@ -33,13 +33,9 @@ pub fn apply_browser_args<'a, R: tauri::Runtime, M: Manager<R>>(
     {
         linux::apply_browser_args(builder, _args)
     }
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     {
-        android::apply_browser_args(builder, _args)
-    }
-    #[cfg(target_os = "ios")]
-    {
-        ios::apply_browser_args(builder, _args)
+        mobile::apply_browser_args(builder, _args)
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android", target_os = "ios")))]
     {
