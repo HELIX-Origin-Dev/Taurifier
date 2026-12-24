@@ -820,7 +820,7 @@ function scaffoldBuildAppScript(
   const lines = [
     '/**',
     ' * Build this app via Taurifier (devDependency). Equivalent to:',
-    ' *   node scripts/build-app.mjs [-p <platform>] [-a <arch>] [--bundle-targets <list>]',
+    ' *   node scripts/build-app.mjs [-p <platform>] [-a <arch>] [--bundle-targets <list>] [--config <build.config.json>]',
     ' * Output override: TAURIFIER_BUILD_OUT. CLI override: TAURIFIER_CLI.',
     ' */',
     "import { execFileSync } from 'node:child_process';",
@@ -872,6 +872,7 @@ function scaffoldBuildAppScript(
     "  ...forwardFlag('-a'),",
     "  ...forwardFlag('--arch'),",
     "  ...forwardFlag('--bundle-targets'),",
+    "  ...forwardFlag('--config'),",
     '];',
     '',
     'const t0 = Date.now();',
@@ -1185,6 +1186,9 @@ export async function buildTaurifierApp(
         '--bundle-targets/--skip-bundle do not apply to mobile builds and are ignored.',
       );
     }
+    if (options.packager.tauriConfig || options.packager.tauriMerge) {
+      log.warn('--config does not apply to mobile builds and is ignored.');
+    }
     buildArgs = [platform, 'build', '--target', triple];
   } else {
     buildArgs = ['build'];
@@ -1200,6 +1204,21 @@ export async function buildTaurifierApp(
       buildArgs.push('--bundles', options.packager.bundleTargets);
     }
     if (triple !== hostTriple()) buildArgs.push('--target', triple);
+    if (options.packager.tauriMerge) {
+      const mergePath = path.join(workspace, '.taurifier-merge-config.json');
+      await fs.writeFile(mergePath, JSON.stringify(options.packager.tauriMerge, null, 2) + '\n');
+      buildArgs.push('--config', mergePath);
+    } else if (options.packager.tauriConfig) {
+      const cfgPath = path.isAbsolute(options.packager.tauriConfig)
+        ? options.packager.tauriConfig
+        : path.join(workspace, options.packager.tauriConfig);
+      if (!(await fs.pathExists(cfgPath))) {
+        throw new Error(
+          `--config file not found in the template workspace: ${cfgPath} (relative paths resolve inside the template copy)`,
+        );
+      }
+      buildArgs.push('--config', cfgPath);
+    }
   }
   await run(
     process.execPath,

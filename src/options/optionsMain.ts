@@ -49,7 +49,7 @@ const CATALOG_RAW_BASE =
 const KNOWN_RAW_KEYS = new Set([
   'adguard', 'adguardEnabled', 'alwaysOnTop', 'appVersion', 'arch', 'autostart', 'backgroundColor',
   'blockExternalUrls', 'browserExtensions',
-  'bookmarksMenu', 'bounce', 'buildVersion', 'bundleTargets', 'clearCache',
+  'bookmarksMenu', 'bounce', 'buildVersion', 'bundleTargets', 'tauriConfig', 'tauriMerge', 'clearCache',
   'cloudflare',
   'counter', 'crashReporter', 'disableContextMenu', 'disableDevTools',
   'discordRpc', 'diskCacheSize', 'enableEs3Apis', 'fastQuit',
@@ -149,9 +149,17 @@ async function loadCatalogEntry(id: string): Promise<CatalogEntry> {
 }
 
 /**
- * Precedence: explicit CLI args > --options-file > --catalog entry.
+ * Precedence: explicit CLI args > --config > --options-file >
+ * --catalog entry.
  * Catalogue entries supply target URL, name, options and remote
  * inject files (the site fixes that make the wrap work natively).
+ *
+ * --config is the consolidated build config: one JSON file whose
+ * top-level builder keys (platform, arch, bundleTargets, ...)
+ * merge like an options file, plus an optional `tauri` object
+ * carrying the Tauri merge config (e.g. Windows signing). A file
+ * with neither builder keys nor a `tauri` object is treated as a
+ * plain Tauri merge config (legacy --config behavior).
  */
 async function applyCatalogAndOptionsFile(
   input: RawOptions,
@@ -190,6 +198,27 @@ async function applyCatalogAndOptionsFile(
         ? (parsed.options as Record<string, unknown>)
         : parsed;
     Object.assign(base, sanitizeCatalogOptions(nested, input.optionsFile));
+  }
+
+  if (input.config) {
+    const parsed = parseJson<Record<string, unknown>>(
+      fs.readFileSync(input.config).toString(),
+    );
+    const tauriPart =
+      parsed && typeof parsed.tauri === 'object' && parsed.tauri !== null
+        ? (parsed.tauri as Record<string, unknown>)
+        : null;
+    const builderPart: Record<string, unknown> = {};
+    for (const key of KNOWN_RAW_KEYS) {
+      if (parsed && key in parsed) builderPart[key] = parsed[key];
+    }
+    if (tauriPart || Object.keys(builderPart).length > 0) {
+      Object.assign(base, sanitizeCatalogOptions(builderPart, input.config));
+      if (tauriPart) base.tauriMerge = tauriPart;
+    } else if (parsed) {
+      // Legacy plain Tauri merge config file.
+      base.tauriMerge = parsed;
+    }
   }
 
   const defined: Record<string, unknown> = {};
@@ -262,6 +291,8 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
       arch: rawOptions.arch ?? inferArch(),
       buildVersion: rawOptions.buildVersion,
       bundleTargets: rawOptions.bundleTargets,
+      tauriConfig: rawOptions.tauriConfig,
+      tauriMerge: rawOptions.tauriMerge,
       icon: rawOptions.icon,
       iconUserSupplied: Boolean(rawOptions.icon),
       framework: rawOptions.framework,

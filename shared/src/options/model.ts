@@ -35,6 +35,8 @@ export interface PackagerOptions {
   arch?: string;
   buildVersion?: string;
   bundleTargets?: string;
+  tauriConfig?: string;
+  tauriMerge?: Record<string, unknown>;
   icon?: string | string[];
   iconUserSupplied?: boolean;
   framework?: string;
@@ -202,6 +204,9 @@ export type RawOptions = {
   singleInstance?: boolean;
   strictInternalUrls?: boolean;
   targetUrl?: string;
+  config?: string;
+  tauriConfig?: string;
+  tauriMerge?: Record<string, unknown>;
   tauriOptions?: Record<string, unknown>;
   theme?: ThemeValue;
   titleBarStyle?: TitleBarValue;

@@ -1,3 +1,7 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
 import { getOptions, normalizePlatform } from './optionsMain';
 import * as asyncConfig from './asyncConfig';
 import { inferPlatform } from '../infer/inferOs';
@@ -114,4 +118,34 @@ test.each([
   expect(normalizePlatform(platformOptions.platform)).toBe(
     platformOptions.expectedPlatform,
   );
+});
+
+test('consolidated --config merges builder keys under explicit CLI and extracts the tauri merge', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taurifier-config-test-'));
+  try {
+    const cfgPath = path.join(dir, 'build.config.json');
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify({
+        platform: 'windows',
+        arch: 'x64',
+        bundleTargets: 'nsis,msi',
+        tauri: { bundle: { windows: { certificateThumbprint: 'ABC123' } } },
+      }),
+    );
+    const result = await getOptions({
+      targetUrl: 'https://example.com/',
+      tray: 'false',
+      config: cfgPath,
+      arch: 'arm64',
+    });
+    expect(result.packager.platform).toEqual('win32');
+    expect(result.packager.arch).toEqual('arm64');
+    expect(result.packager.bundleTargets).toEqual('nsis,msi');
+    expect(result.packager.tauriMerge).toEqual({
+      bundle: { windows: { certificateThumbprint: 'ABC123' } },
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

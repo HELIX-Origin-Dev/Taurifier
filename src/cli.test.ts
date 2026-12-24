@@ -110,6 +110,7 @@ describe('initArgs + parseArgs', () => {
     },
     { arg: 'identifier', shortArg: '', value: 'com.example.myapp' },
     { arg: 'bundle-targets', shortArg: '', value: 'nsis,msi' },
+    { arg: 'config', shortArg: '', value: 'windows-signing.json' },
     { arg: 'scaffold', shortArg: '', value: '/tmp/my-template' },
     { arg: 'install-mode', shortArg: '', value: 'currentUser' },
     { arg: 'signing-identity', shortArg: '', value: 'Developer ID' },
