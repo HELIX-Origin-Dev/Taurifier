@@ -31,7 +31,7 @@ Static checks are hygiene only; every runtime change needs live proof:
 2. Wrap a real site end-to-end and **launch the produced binary**, clicking through it in the real window (leave it open for the user). CDP attachment is prohibited for Taurifier apps (bot-flagged) — verification is the launched binary plus real interaction, never direct-call probes alone.
 3. For template changes, build the template itself and launch it.
 
-CI is a thin trigger into the org test gate (`helix-test-lab` test-matrix, `node` profile: install → org-standards audit → test suite) on Windows + Linux legs, path-scoped to source/config/workflow changes so docs-only changes don't pay the multi-OS gate.
+CI is a thin trigger into the org test gate (`helix-forge` test-matrix, `node` profile: install → org-standards audit → test suite) on Windows + Linux legs, path-scoped to source/config/workflow changes so docs-only changes don't pay the multi-OS gate.
 
 ## Versioning & changelog
 

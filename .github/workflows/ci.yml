@@ -1,4 +1,4 @@
-# CI — Taurifier's own gate (decoupled from helix-test-lab by user
+# CI — Taurifier's own gate (decoupled from helix-forge by user
 # directive 2026-12-22: lab issues must never block Taurifier code;
 # the lab may still run GitHub Pages checks separately). Taurifier-
 # style in-repo implementation: install, build, jest on Windows +

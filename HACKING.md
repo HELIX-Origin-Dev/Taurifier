@@ -49,7 +49,7 @@ Templates are modular: shared logic in app-level modules, OS-specific behavior o
 
 ## Verification standards
 
-Static checks are hygiene only. Runtime changes need a live wrap + launched binary clicked through in the real window (held open for the user). CDP attachment is prohibited for Taurifier apps (bot-flagged activity) — verify with the launched binary and real interaction, never direct-call probes alone. CI is the org lab gate (`helix-test-lab` test-matrix, `node` profile) via `.github/workflows/ci.yml`.
+Static checks are hygiene only. Runtime changes need a live wrap + launched binary clicked through in the real window (held open for the user). CDP attachment is prohibited for Taurifier apps (bot-flagged activity) — verify with the launched binary and real interaction, never direct-call probes alone. CI is the org lab gate (`helix-forge` test-matrix, `node` profile) via `.github/workflows/ci.yml`.
 
 ## Versioning
 
