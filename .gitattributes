@@ -16,8 +16,9 @@
 *.cmd text eol=crlf
 
 # ── Binary assets ────────────────────────────────────────────────────────────
-# Small repo assets (branding images/icons, template icons) stay regular
-# blobs. Anything large or deliverable-grade belongs in Git LFS below.
+# Small repo assets (template icons) stay regular blobs. Branding kit
+# images under .github/branding/ are LFS (see that folder's .gitattributes).
+# Anything large or deliverable-grade belongs in Git LFS below.
 *.png binary
 *.jpg binary
 *.jpeg binary
@@ -71,3 +72,5 @@
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
 *.eot filter=lfs diff=lfs merge=lfs -text
+# Branding kit drop-in at repo root (kit images themselves: .github/branding/.gitattributes):
+.github/social-preview.png filter=lfs diff=lfs merge=lfs -text
