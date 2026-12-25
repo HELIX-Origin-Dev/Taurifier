@@ -5,20 +5,20 @@ Taurifier is the HELIX Origin revival of Nativefier (52.0.0), building apps with
 ## Setup
 
 ```bash
-git clone https://github.com/HELIX-Origin-Dev/taurifier.git
+git clone https://github.com/HELIX-Origin-Dev/Taurifier.git
 cd taurifier
 npm install
 npm run build
 ```
 
-Requirements: Node.js ≥ 22.12. Rust is **not** a manual prerequisite: the builder bootstraps its own managed toolchain into `~/.cache/taurifier/` (`.rustup/` + `.cargo/`) on first wrap. To work on the bundled template directly (`app/`), you can also bootstrap there with `rustup` yourself — builds through the CLI always use the managed homes unless you explicitly set `RUSTUP_HOME`/`CARGO_HOME`.
+Requirements: Node.js ≥ 24 (LTS — 22 is end-of-life; the CLI enforces the floor at startup) and Rust (via rustup — the builder never installs it; with no toolchain found it fails with install guidance). The builder uses your own rustup/cargo installation as rustup resolves it (`RUSTUP_HOME`/`CARGO_HOME` env, else `~/.rustup` + `~/.cargo`) and never redirects Rust homes into its cache.
 
 ## Repo layout
 
 - `src/` — CLI + builder (TypeScript): `cli.ts` (yargs surface), `options/` (normalization + inference), `build/` (Tauri pipeline: `buildTaurifierApp`, `prepareTauriApp`), `infer/` (title/icon/OS inference), `helpers/`.
 - `shared/src/options/model.ts` — the `RawOptions`/`AppOptions` contract shared by CLI and programmatic API. Every option lands here first.
-- `app/` — the bundled default template: Svelte frontend (`app/src/`) + Tauri shell (`app/src-tauri/`). The frontend is build-time shell/fallback only; the main window loads the target site directly in the native webview.
-- `templates/installer/stock/` — bundled generic installer template (the installer default).
+- `template/` — the single root folder carrying the templates for both modes, assembled dynamically: `template/app/` is the one canonical core (Rust core `template/app/src-tauri/` + bundled adblock crate `template/app/adblock/`) — webwrap generation builds directly on it, and `--scaffold` copies it as the core of a consuming-product template project and generates the surrounding files (package.json, .npmrc, build-app script). The main window loads the target site directly in the native webview.
+- `template/frameworks/<name>/` — frontend fragments (`vanilla` default, `svelte`, `react`, `vue`) stamped over the core at generation/scaffold time.
 - `portal/` — documentation site (Obsidian theme, zero-build assembler).
 
 ## Build, lint, test
@@ -40,7 +40,7 @@ node lib/cli.js https://example.com --name Example --overwrite /tmp/example-out
 Useful env knobs while developing:
 
 - `TAURIFIER_CACHE_DIR` — shared cache root (default `~/.cache/taurifier/`).
-- `CARGO_TARGET_DIR` — override the shared cargo target dir.
+- `CARGO_TARGET_DIR` — override cargo's target dir (default: the template's own `src-tauri/target`).
 - `CARGO_BUILD_JOBS` — parallelism cap (the dev box has ~3.7 GB RAM; `2` is safe there).
 
 ## Template development

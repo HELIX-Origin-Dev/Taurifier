@@ -14,10 +14,10 @@ type NameParams = {
  * wins; otherwise the name defaults to the site host (see
  * resolveAppName in constants). Nothing is hardcoded per-site.
  */
-export async function name(options: NameParams): Promise<string> {
+export function name(options: NameParams): Promise<string> {
   const resolved = resolveAppName(
     options.packager.name,
     options.packager.targetUrl,
   );
-  return sanitizeFilename(options.packager.platform, resolved);
+  return Promise.resolve(sanitizeFilename(options.packager.platform, resolved));
 }

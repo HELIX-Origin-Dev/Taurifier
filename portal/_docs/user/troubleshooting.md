@@ -1,6 +1,6 @@
 ---
 title: "Troubleshooting"
-description: "Common Taurifier build issues: slow first builds, toolchain bootstrap, icons, platform notes, and sign-in."
+description: "Common Taurifier build issues: slow first builds, toolchain setup, icons, platform notes, and sign-in."
 slug: "user/troubleshooting"
 category: "User Guide"
 weight: 4
@@ -8,23 +8,21 @@ weight: 4
 
 ## First build is slow
 
-Expected. The first build bootstraps Taurifier's managed Rust toolchain into `~/.cache/taurifier/.rustup` + `~/.cache/taurifier/.cargo` and compiles the template's dependencies into the shared cargo target cache. Later builds reuse both and only recompile the app crate. Use `--skip-bundle` while iterating if you only need the binary.
+Expected. The first build compiles the template's dependencies (into the template's own `src-tauri/target`, reused by later builds of that template, plus your cargo registry cache). Later builds reuse those and only recompile what changed. Use `--skip-bundle` while iterating if you only need the binary.
 
 ## "Rust toolchain not found"
 
-Taurifier manages its own toolchain in its cache root — you should never need to install Rust yourself. If bootstrap fails (network restrictions), install Rust manually from <https://www.rust-lang.org/tools/install> and re-run; or point `RUSTUP_HOME`/`CARGO_HOME` at an existing toolchain, which Taurifier will then respect. A system-installed Rust is otherwise ignored by Taurifier (it uses its isolated managed versions) but keeps working for everything else.
+Taurifier uses your own rustup/cargo installation exactly as rustup resolves it (`RUSTUP_HOME`/`CARGO_HOME` env, else `~/.rustup` + `~/.cargo`, toolchain found on `PATH` or in `$CARGO_HOME/bin`) and never installs Rust itself — there is no bootstrap step. If no working toolchain is found, install Rust from <https://www.rust-lang.org/tools/install> (rustup) and re-run.
 
 ## Build locations and caches
 
-Everything Taurifier caches lives under one root (`~/.cache/taurifier/`, override with `TAURIFIER_CACHE_DIR`):
+Everything Taurifier itself caches lives under one root (`~/.cache/taurifier/`, override with `TAURIFIER_CACHE_DIR`):
 
-- `npm/` — npm cache
-- `.rustup/`, `.cargo/` — managed Rust toolchain
-- `tauri-target/<hash>/` — shared compiled dependencies, keyed by template lockfile
-- `templates/` — locally placed templates
-- `templates-repo/` — pulled templates repository clone
+- `node-modules/` — dependency trees reused across wraps, keyed by lockfile hash
 
-Delete the folder to reset everything (next build re-bootstraps).
+Cargo's target dir is not part of this cache (it is the template's own `src-tauri/target`, or your `CARGO_TARGET_DIR`), and neither Rust homes nor the npm cache are redirected here — those toolchains keep their own.
+
+Delete the folder to reset Taurifier's own caches; your Rust installation lives in its standard homes and is untouched.
 
 ## Icons look wrong or tiny
 

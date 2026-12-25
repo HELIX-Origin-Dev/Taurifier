@@ -46,7 +46,10 @@ describe('parseAdguardRules', () => {
 
   test('network rules pass through untouched', () => {
     const { networkRules } = parseAdguardRules([rules], 'https://example.com');
-    expect(networkRules).toEqual(['||ads.example.net^', '@@||good.example.net^']);
+    expect(networkRules).toEqual([
+      '||ads.example.net^',
+      '@@||good.example.net^',
+    ]);
   });
 });
 

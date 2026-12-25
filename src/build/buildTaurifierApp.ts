@@ -4,11 +4,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 
-import axios from 'axios';
 import * as fs from 'fs-extra';
 import * as log from 'loglevel';
 
-import { PLACEHOLDER_APP_DIR, resolveAppName } from '../constants';
+import { CANONICAL_TEMPLATE_APP_DIR, resolveAppName } from '../constants';
 import { getTempDir } from '../helpers/helpers';
 import { AppOptions, RawOptions } from '../../shared/src/options/model';
 import { getOptions } from '../options/optionsMain';
@@ -32,7 +31,8 @@ let QUIET = false;
 function progressLabel(command: string, args: string[]): string {
   const joined = args.join(' ');
   if (args.some((a) => a.endsWith('tauri.js'))) {
-    if (args.includes('build')) return 'Building with Tauri (compiling + bundling)';
+    if (args.includes('build'))
+      return 'Building with Tauri (compiling + bundling)';
     if (args.includes('icon')) return 'Generating app icons';
     if (args.includes('init')) return 'Initializing mobile scaffold';
   }
@@ -41,12 +41,11 @@ function progressLabel(command: string, args: string[]): string {
       ? 'Installing frontend dependencies'
       : 'Running npm';
   }
-  if (/rustup/i.test(`${command} ${joined}`)) return 'Setting up Rust toolchain';
+  if (/rustup/i.test(`${command} ${joined}`))
+    return 'Setting up Rust toolchain';
   if (/cargo|rustc/i.test(path.basename(command))) return 'Running cargo';
   const first = args.find((a) => !a.startsWith('-') && !a.endsWith('.js'));
-  return first
-    ? `${path.basename(command)} ${first}`
-    : path.basename(command);
+  return first ? `${path.basename(command)} ${first}` : path.basename(command);
 }
 
 function formatElapsed(ms: number): string {
@@ -68,10 +67,7 @@ function formatElapsed(ms: number): string {
  * Appears only after ~1s so short probe commands never flicker, and
  * is fully suppressed by --verbose (streamed logs) and --quiet.
  */
-function startProgress(
-  command: string,
-  args: string[],
-): () => void {
+function startProgress(command: string, args: string[]): () => void {
   if (VERBOSE || QUIET) return () => undefined;
   const label = progressLabel(command, args);
   const isTTY = Boolean(process.stderr.isTTY);
@@ -80,7 +76,7 @@ function startProgress(
   let lastHeartbeat = 0;
   const width = 28;
   const span = 8;
-  const render = () => {
+  const render = (): void => {
     const elapsed = Date.now() - startedAt;
     if (elapsed < 1000) return;
     if (isTTY) {
@@ -91,7 +87,9 @@ function startProgress(
       for (let i = 0; i < width; i++) {
         bar += i >= start && i < start + span ? '█' : '░';
       }
-      process.stderr.write(`\r\x1b[K[${bar}] ${formatElapsed(elapsed)} ${label}`);
+      process.stderr.write(
+        `\r\x1b[K[${bar}] ${formatElapsed(elapsed)} ${label}`,
+      );
       shown = true;
     } else if (elapsed - lastHeartbeat >= 30_000) {
       lastHeartbeat = elapsed;
@@ -125,13 +123,18 @@ async function run(
       child.on('error', reject);
       child.on('close', (code) => {
         if (code === 0) resolve();
-        else reject(new Error(`Command failed: ${command} ${args.join(' ')} (exit ${code})`));
+        else
+          reject(
+            new Error(
+              `Command failed: ${command} ${args.join(' ')} (exit ${code})`,
+            ),
+          );
       });
     });
     return '';
   }
   const stopProgress = opts?.capture
-    ? () => undefined
+    ? (): undefined => undefined
     : startProgress(command, args);
   try {
     const { stdout, stderr } = await execFileAsync(command, args, {
@@ -174,9 +177,7 @@ export function npmCliCandidates(
   isWindows: boolean,
 ): string[] {
   if (isWindows) {
-    return [
-      path.join(execDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    ];
+    return [path.join(execDir, 'node_modules', 'npm', 'bin', 'npm-cli.js')];
   }
   return [
     path.join(execDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
@@ -266,7 +267,7 @@ async function installFrontendDeps(
   // install rejects (NH Reader: vite 8.4.5's optional sass peer
   // ^1.70.0 vs locked sass 2.2.0 — same pairing LZ shipped green).
   // The builder must install the template's locked tree as-is.
-  const runInstall = async () =>
+  const runInstall = async (): Promise<string> =>
     run(
       process.execPath,
       [npmCliScript(), 'install', '--legacy-peer-deps'],
@@ -285,7 +286,11 @@ async function installFrontendDeps(
     unknown
   >;
   const depsParts: unknown[] = [];
-  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+  ]) {
     const deps = (pkg[field] ?? {}) as Record<string, string>;
     const sorted: Record<string, string> = {};
     for (const k of Object.keys(deps).sort()) sorted[k] = deps[k];
@@ -300,7 +305,12 @@ async function installFrontendDeps(
   // (e.g. @tauri-apps/cli-win32-x64-msvc) by walking up to a literal
   // 'node_modules' segment, so probing a cache dir named by hash
   // alone always fails native-binding resolution.
-  const cacheNm = path.join(sharedCacheRoot(), 'node-modules', hash, 'node_modules');
+  const cacheNm = path.join(
+    sharedCacheRoot(),
+    'node-modules',
+    hash,
+    'node_modules',
+  );
   const wsNm = path.join(workspace, 'node_modules');
   // A cached tree is only reused when the Tauri CLI native binding
   // actually loads from it (npm's optional-dependency bug can leave
@@ -373,12 +383,16 @@ async function installFrontendDeps(
         await fs.symlink(cacheNm, wsNm, 'junction');
         log.debug(`Cached node_modules (${hash}) for reuse.`);
       } else {
-        log.warn('Cached node_modules failed CLI load probe after move; restoring fresh tree.');
+        log.warn(
+          'Cached node_modules failed CLI load probe after move; restoring fresh tree.',
+        );
         await fs.move(cacheNm, wsNm, { overwrite: true });
       }
     }
   } catch (err) {
-    log.warn(`Could not cache node_modules (${String(err)}); continuing with fresh install.`);
+    log.warn(
+      `Could not cache node_modules (${String(err)}); continuing with fresh install.`,
+    );
   }
 }
 
@@ -422,7 +436,8 @@ export function targetTriple(platform: string, arch: string): string {
       if (arch === 'ia32') return 'i686-unknown-linux-gnu';
       return 'x86_64-unknown-linux-gnu';
     case 'android':
-      if (arch === 'arm64' || arch === 'universal') return 'aarch64-linux-android';
+      if (arch === 'arm64' || arch === 'universal')
+        return 'aarch64-linux-android';
       if (arch === 'armv7l' || arch === 'arm') return 'armv7-linux-androideabi';
       if (arch === 'ia32') return 'i686-linux-android';
       return 'x86_64-linux-android';
@@ -443,7 +458,12 @@ function hostTriple(): string {
   return targetTriple(process.platform, process.arch);
 }
 
-/** Taurifier-owned shared cache root (like Electron's cache was). */
+/**
+ * Taurifier-owned cache root — for artifacts Taurifier itself
+ * produces (shared compiled-dependency reuse, node_modules reuse,
+ * placed templates). Toolchains with caches of their own keep them:
+ * rustup/cargo homes and the npm cache are never redirected here.
+ */
 export function sharedCacheRoot(): string {
   return (
     process.env.TAURIFIER_CACHE_DIR ??
@@ -464,88 +484,39 @@ async function cargoWorks(
   }
 }
 
-async function bootstrapRustup(
-  cwd: string,
-  env: NodeJS.ProcessEnv,
-  cacheRoot: string,
-): Promise<void> {
-  env.RUSTUP_HOME ??= path.join(cacheRoot, '.rustup');
-  env.CARGO_HOME ??= path.join(cacheRoot, '.cargo');
-  const url = IS_WINDOWS
-    ? process.arch === 'arm64'
-      ? 'https://win.rustup.rs/aarch64'
-      : 'https://win.rustup.rs/x86_64'
-    : 'https://sh.rustup.rs';
-  const dest = path.join(
-    cwd,
-    IS_WINDOWS ? 'rustup-init.exe' : 'rustup-init.sh',
-  );
-  log.info(
-    `No working Rust toolchain found; bootstrapping rustup into ${cacheRoot} (one-time, shared by all builds)...`,
-  );
-  const response = await axios.get<ArrayBuffer>(url, {
-    responseType: 'arraybuffer',
-    timeout: 180000,
-  });
-  await fs.writeFile(dest, Buffer.from(response.data));
-  const initArgs = [
-    '-y',
-    '--profile',
-    'minimal',
-    '--default-toolchain',
-    'stable',
-    '--no-modify-path',
-  ];
-  if (IS_WINDOWS) {
-    await run(dest, initArgs, cwd, env);
-  } else {
-    await fs.chmod(dest, 0o755);
-    await run('sh', [dest, ...initArgs], cwd, env);
-  }
-  const cargoBin = path.join(cacheRoot, '.cargo', 'bin');
-  env.PATH = `${cargoBin}${path.delimiter}${env.PATH ?? ''}`;
-}
-
 /**
- * Ensure a working Rust toolchain in Taurifier's OWN shared cache
- * root (`<cache>/.rustup` + `<cache>/.cargo`), like Electron's cache
- * was self-contained. If the user explicitly set RUSTUP_HOME /
- * CARGO_HOME in their environment, those are respected untouched.
- * Otherwise the managed homes are used exclusively: an existing
- * managed toolchain is reused, else rustup is bootstrapped into the
- * shared cache (one-time download, shared by every build).
+ * Ensure a working Rust toolchain from the USER's own rustup/cargo
+ * installation, resolved exactly as rustup resolves it: explicit
+ * RUSTUP_HOME/CARGO_HOME env wins, else ~/.rustup + ~/.cargo, with
+ * cargo/rustc found on PATH (or in $CARGO_HOME/bin). The builder
+ * never redirects homes into a cache of its own — rustup owns its
+ * homes, and toolchain/target/registry state must stay the user's.
+ * It also never installs Rust itself (auto-install bootstrap was
+ * removed): with no working toolchain anywhere it fails loud with
+ * install guidance, and the user installs Rust via rustup.
  */
 async function ensureRustToolchain(
   cwd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
-  const cacheRoot = sharedCacheRoot();
-  const userManagedHomes =
-    Boolean(process.env.RUSTUP_HOME) || Boolean(process.env.CARGO_HOME);
-  if (userManagedHomes) {
-    if (await cargoWorks(cwd, env)) return;
-    await bootstrapRustup(cwd, env, cacheRoot);
-    if (!(await cargoWorks(cwd, env))) {
-      throw new Error(
-        'Rust toolchain bootstrap failed. Install Rust manually from https://www.rust-lang.org/tools/install (rustup), then re-run.',
-      );
-    }
-    return;
-  }
-  env.RUSTUP_HOME = path.join(cacheRoot, '.rustup');
-  env.CARGO_HOME = path.join(cacheRoot, '.cargo');
-  const managedCargoBin = path.join(cacheRoot, '.cargo', 'bin');
-  env.PATH = `${managedCargoBin}${path.delimiter}${env.PATH ?? ''}`;
   if (await cargoWorks(cwd, env)) {
-    log.debug(`Reusing shared Rust toolchain + cargo cache in ${cacheRoot} (no download).`);
+    log.debug('Using your existing Rust toolchain (cargo/rustc on PATH).');
     return;
   }
-  await bootstrapRustup(cwd, env, cacheRoot);
-  if (!(await cargoWorks(cwd, env))) {
-    throw new Error(
-      'Rust toolchain bootstrap failed. Install Rust manually from https://www.rust-lang.org/tools/install (rustup), then re-run.',
+  const cargoBin = path.join(
+    process.env.CARGO_HOME ?? path.join(os.homedir(), '.cargo'),
+    'bin',
+  );
+  env.PATH = `${cargoBin}${path.delimiter}${env.PATH ?? ''}`;
+  if (await cargoWorks(cwd, env)) {
+    log.debug(
+      `Using your existing Rust toolchain in ${cargoBin} (added to PATH for this build).`,
     );
+    return;
   }
+  throw new Error(
+    'No working Rust toolchain found (cargo/rustc are not on PATH and not in $CARGO_HOME/bin). Taurifier uses your own rustup installation and never installs Rust itself — install Rust from https://www.rust-lang.org/tools/install (rustup), then re-run.',
+  );
 }
 
 async function ensureRustTarget(
@@ -591,11 +562,11 @@ async function ensureRustTarget(
  * standard target/<triple>/<channel> layout and then cannot find
  * libapp_lib.a (NH iOS archive kill, reproduced in the lab).
  */
-async function appTargetDir(
+function appTargetDir(
   templateDir: string,
   workspace: string,
   isUserTemplate: boolean,
-): Promise<string> {
+): string {
   if (process.env.CARGO_TARGET_DIR) return process.env.CARGO_TARGET_DIR;
   const root = isUserTemplate ? templateDir : workspace;
   return path.join(root, 'src-tauri', 'target');
@@ -633,7 +604,13 @@ export function extractPngFromIco(icoPath: string, destPng: string): boolean {
 
 // Bundled fallback: when no user icon and no icons-repo match, apps
 // get Taurifier's own icon (never a site favicon). lib/build -> root.
-const FALLBACK_ICON = path.join(__dirname, '..', '..', 'assets', 'taurifier-icon.png');
+const FALLBACK_ICON = path.join(
+  __dirname,
+  '..',
+  '..',
+  'assets',
+  'taurifier-icon.png',
+);
 
 async function applyIcon(
   options: AppOptions,
@@ -654,7 +631,9 @@ async function applyIcon(
     : options.packager.icon;
   if (!icon || !(await fs.pathExists(icon))) {
     icon = FALLBACK_ICON;
-    log.debug('No source icon available; using bundled Taurifier fallback icon.');
+    log.debug(
+      'No source icon available; using bundled Taurifier fallback icon.',
+    );
   }
   const ext = path.extname(icon).toLowerCase();
   let source = icon;
@@ -714,12 +693,7 @@ function androidToolchainPresent(): boolean {
       ? path.join(process.env.ANDROID_SDK_ROOT, 'ndk')
       : undefined,
     process.platform === 'win32'
-      ? path.join(
-          process.env.LOCALAPPDATA ?? '',
-          'Android',
-          'Sdk',
-          'ndk',
-        )
+      ? path.join(process.env.LOCALAPPDATA ?? '', 'Android', 'Sdk', 'ndk')
       : undefined,
   ].filter((p): p is string => Boolean(p));
   return candidates.some((p) => fs.existsSync(p));
@@ -791,11 +765,16 @@ function scaffoldBakedArgLines(raw: RawOptions): string[] {
     }
     const flag =
       '--' + key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
-    const pushVal = (v: unknown) => {
+    const pushVal = (v: unknown): void => {
       lines.push(`  '${flag}',`);
-      lines.push(
-        `  ${JSON.stringify(typeof v === 'object' ? JSON.stringify(v) : String(v))},`,
-      );
+      const serialized =
+        typeof v === 'string' ||
+        typeof v === 'number' ||
+        typeof v === 'boolean' ||
+        typeof v === 'bigint'
+          ? String(v)
+          : JSON.stringify(v);
+      lines.push(`  ${JSON.stringify(serialized)},`);
     };
     if (value === true) {
       lines.push(`  '${flag}',`);
@@ -820,7 +799,7 @@ function scaffoldBuildAppScript(
   const lines = [
     '/**',
     ' * Build this app via Taurifier (devDependency). Equivalent to:',
-    ' *   node scripts/build-app.mjs [-p <platform>] [-a <arch>] [--bundle-targets <list>] [--config <build.config.json>]',
+    ' *   node scripts/build-app.mjs [-p <platform>] [-a <arch>] [--bundle-targets <list>] [--config <tauri-merge.json>]',
     ' * Output override: TAURIFIER_BUILD_OUT. CLI override: TAURIFIER_CLI.',
     ' */',
     "import { execFileSync } from 'node:child_process';",
@@ -860,7 +839,7 @@ function scaffoldBuildAppScript(
     `  ${JSON.stringify(appName)},`,
     "  '--template',",
     '  root,',
-    '  ...(existsSync(iconPath) ? [\'--icon\', iconPath] : []),',
+    "  ...(existsSync(iconPath) ? ['--icon', iconPath] : []),",
     "  '--app-version',",
     '  version,',
     "  '--identifier',",
@@ -879,7 +858,7 @@ function scaffoldBuildAppScript(
     'try {',
     '  execFileSync(process.execPath, [resolveCli(), ...args], {',
     '    cwd: root,',
-    '    stdio: \'inherit\',',
+    "    stdio: 'inherit',",
     '    timeout: 3600000,',
     '  });',
     "  console.log('BUILD EXIT=0 elapsed=' + Math.round((Date.now() - t0) / 1000) + 's');",
@@ -895,8 +874,9 @@ function scaffoldBuildAppScript(
 /**
  * Scaffold a usable Taurifier template into `dir` (--scaffold):
  * canonical Rust core + adblock crate + framework frontend + a
- * complete root package.json (taurifier pinned as devDependency at
- * this builder's version) + VERSION/.gitignore/build-app script.
+ * complete root package.json (taurifier devDependency floored at
+ * this builder's version) + .npmrc (GitHub Packages scope registry)
+ * + VERSION/.gitignore/build-app script.
  * The scaffolded template is then built like any --template app;
  * users customize it freely afterwards (it is theirs, in their repo).
  */
@@ -905,7 +885,7 @@ async function scaffoldBaseTemplate(
   options: AppOptions,
   rawOptions: RawOptions,
 ): Promise<void> {
-  const exclude = (p: string) =>
+  const exclude = (p: string): boolean =>
     !p
       .split(path.sep)
       .some((seg) => ['node_modules', 'target', 'gen', '.git'].includes(seg));
@@ -918,7 +898,7 @@ async function scaffoldBaseTemplate(
     }
   }
   await fs.ensureDir(dir);
-  const appRoot = path.join(__dirname, '..', '..', 'app');
+  const appRoot = path.join(__dirname, '..', '..', 'template', 'app');
   await fs.copy(path.join(appRoot, 'src-tauri'), path.join(dir, 'src-tauri'), {
     overwrite: true,
     filter: exclude,
@@ -928,7 +908,14 @@ async function scaffoldBaseTemplate(
     filter: exclude,
   });
   const framework = options.packager.framework ?? 'vanilla';
-  const fragment = path.join(__dirname, '..', '..', 'frameworks', framework);
+  const fragment = path.join(
+    __dirname,
+    '..',
+    '..',
+    'template',
+    'frameworks',
+    framework,
+  );
   if (!(await fs.pathExists(fragment))) {
     throw new Error(
       `Unsupported framework "${framework}". Supported: vanilla (default), svelte, react, vue.`,
@@ -943,10 +930,7 @@ async function scaffoldBaseTemplate(
   const version =
     options.packager.appVersion ?? options.packager.buildVersion ?? '0.1.0';
   const ownPkg = JSON.parse(
-    await fs.readFile(
-      path.join(__dirname, '..', '..', 'package.json'),
-      'utf8',
-    ),
+    await fs.readFile(path.join(__dirname, '..', '..', 'package.json'), 'utf8'),
   ) as { version: string };
 
   const pkgPath = path.join(dir, 'package.json');
@@ -961,11 +945,14 @@ async function scaffoldBaseTemplate(
     pkg.devDependencies && typeof pkg.devDependencies === 'object'
       ? (pkg.devDependencies as Record<string, string>)
       : {};
-  devDeps['@helix-origin-dev/taurifier'] = `^${ownPkg.version}`;
-  // Taurifier satisfies the Tauri CLI itself (bundled dependency +
-  // fallback resolution in tauriCliScript): scaffolded templates
-  // don't carry @tauri-apps/cli of their own.
-  delete devDeps['@tauri-apps/cli'];
+  // Floor at this builder's version (never bare `latest` in a
+  // committed package.json); apps raise the floor as they adopt
+  // newer Taurifier releases, lockfile pins the exact install.
+  devDeps['@helix-origin-dev/taurifier'] = `>=${ownPkg.version}`;
+  // The fragment's @tauri-apps/cli devDependency stays: Taurifier
+  // bundles/satisfies the CLI for its own builds, but templates
+  // keep their own dependency so normal packaging (`npm run tauri
+  // build`) also works without Taurifier involved.
   pkg.devDependencies = devDeps;
   const scripts =
     pkg.scripts && typeof pkg.scripts === 'object'
@@ -973,9 +960,8 @@ async function scaffoldBaseTemplate(
       : {};
   if (!scripts.typecheck) scripts.typecheck = 'tsc --noEmit';
   scripts['build:app'] = 'node scripts/build-app.mjs';
-  // No local @tauri-apps/cli in scaffolded templates (Taurifier
-  // bundles it) — drop the fragment's bare `tauri` script alias.
-  delete scripts.tauri;
+  // The fragment's `tauri` script stays alongside build:app (see
+  // the @tauri-apps/cli devDependency note above).
   pkg.scripts = scripts;
   await fs.writeFile(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 
@@ -991,6 +977,19 @@ async function scaffoldBaseTemplate(
   conf.identifier = deriveIdentifier(options);
   await fs.writeFile(confPath, JSON.stringify(conf, null, 2) + '\n');
 
+  // Consuming-product registry wiring: @helix-origin-dev installs
+  // from GitHub Packages, which requires auth — the token comes from
+  // the NODE_AUTH_TOKEN env var, never a committed secret. Without
+  // this .npmrc the scaffolded template's own `npm install` (and the
+  // builder's workspace install) fails 401 on the taurifier devDep.
+  const npmrcPath = path.join(dir, '.npmrc');
+  if (!(await fs.pathExists(npmrcPath))) {
+    await fs.writeFile(
+      npmrcPath,
+      '@helix-origin-dev:registry=https://npm.pkg.github.com\n' +
+        '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n',
+    );
+  }
   await fs.writeFile(path.join(dir, 'VERSION'), version + '\n');
   await fs.writeFile(
     path.join(dir, '.gitignore'),
@@ -1025,7 +1024,7 @@ export async function buildTaurifierApp(
 
   log.warn(
     '\n\n    Hi! This is Taurifier (HELIX Origin revival of the archived Nativefier).\n' +
-      '    Same CLI usage as always â€” now building with Tauri v2.\n\n',
+      '    Same CLI usage as always -- now building with Tauri v2.\n\n',
   );
 
   log.info('\nProcessing options...');
@@ -1076,7 +1075,7 @@ export async function buildTaurifierApp(
   const userTemplate = options.packager.template;
   const templateDir = userTemplate
     ? path.resolve(userTemplate)
-    : PLACEHOLDER_APP_DIR;
+    : CANONICAL_TEMPLATE_APP_DIR;
   const templateConf = path.join(templateDir, 'src-tauri', 'tauri.conf.json');
   if (!(await fs.pathExists(templateConf))) {
     throw new Error(
@@ -1110,7 +1109,7 @@ export async function buildTaurifierApp(
         `User template at ${templateDir} does not use Taurifier's runtime methods ` +
           `(no taurifier-options/generated_inject/adblock wiring found in src-tauri/src/lib.rs or main.rs). ` +
           `Custom templates must be built on Taurifier's methods for Taurifier-provided features — ` +
-          `improve or extend them, do not replace them. Start from the bundled app/src-tauri template and customize from there.`,
+          `improve or extend them, do not replace them. Start from the bundled template/app/src-tauri core and customize from there.`,
       );
     }
   }
@@ -1118,13 +1117,12 @@ export async function buildTaurifierApp(
   const workspace = getTempDir('app', 0o755);
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    CARGO_TARGET_DIR: await appTargetDir(
+    CARGO_TARGET_DIR: appTargetDir(
       templateDir,
       workspace,
       Boolean(userTemplate),
     ),
   };
-  env.NPM_CONFIG_CACHE ??= path.join(sharedCacheRoot(), 'npm');
   // Lifecycle scripts (e.g. esbuild's `node install.js` via cmd.exe)
   // resolve `node` from PATH; guarantee our own runtime dir is on it
   // regardless of how the parent shell's PATH was composed.
@@ -1206,7 +1204,10 @@ export async function buildTaurifierApp(
     if (triple !== hostTriple()) buildArgs.push('--target', triple);
     if (options.packager.tauriMerge) {
       const mergePath = path.join(workspace, '.taurifier-merge-config.json');
-      await fs.writeFile(mergePath, JSON.stringify(options.packager.tauriMerge, null, 2) + '\n');
+      await fs.writeFile(
+        mergePath,
+        JSON.stringify(options.packager.tauriMerge, null, 2) + '\n',
+      );
       buildArgs.push('--config', mergePath);
     } else if (options.packager.tauriConfig) {
       const cfgPath = path.isAbsolute(options.packager.tauriConfig)
@@ -1271,7 +1272,8 @@ export async function buildTaurifierApp(
           const dir = stack.pop() as string;
           for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
             const full = path.join(dir, entry.name);
-            if (entry.isDirectory() && entry.name.endsWith('.app')) apps.push(full);
+            if (entry.isDirectory() && entry.name.endsWith('.app'))
+              apps.push(full);
             else if (entry.isDirectory()) stack.push(full);
           }
         }
@@ -1319,12 +1321,29 @@ export async function buildTaurifierApp(
     : triple.startsWith('i686') || triple.startsWith('i586')
       ? 'x86'
       : 'x64';
-  const wvRoot = path.join(targetRoot, triple, 'release', 'build', 'webview2-com-sys');
-  const wvAltRoot = path.join(targetRoot, 'release', 'build', 'webview2-com-sys');
+  const wvRoot = path.join(
+    targetRoot,
+    triple,
+    'release',
+    'build',
+    'webview2-com-sys',
+  );
+  const wvAltRoot = path.join(
+    targetRoot,
+    'release',
+    'build',
+    'webview2-com-sys',
+  );
   for (const root of [wvRoot, wvAltRoot]) {
     if (!(await fs.pathExists(root))) continue;
     for (const dir of await fs.readdir(root).catch(() => [] as string[])) {
-      const loader = path.join(root, dir, 'out', loaderArchDir, 'WebView2Loader.dll');
+      const loader = path.join(
+        root,
+        dir,
+        'out',
+        loaderArchDir,
+        'WebView2Loader.dll',
+      );
       if (await fs.pathExists(loader)) {
         await fs.copy(loader, path.join(releaseDir, 'WebView2Loader.dll'));
         break;
@@ -1337,16 +1356,20 @@ export async function buildTaurifierApp(
       overwrite: true,
     });
   }
-  const releaseDlls = (await fs.readdir(releaseDir).catch(() => [] as string[])).filter(
-    (f) => f.toLowerCase().endsWith('.dll'),
-  );
+  const releaseDlls = (
+    await fs.readdir(releaseDir).catch(() => [] as string[])
+  ).filter((f) => f.toLowerCase().endsWith('.dll'));
   for (const dll of releaseDlls) {
     await fs.copy(path.join(releaseDir, dll), path.join(outDir, dll));
   }
   if (await fs.pathExists(path.join(releaseDir, 'resources'))) {
-    await fs.copy(path.join(releaseDir, 'resources'), path.join(outDir, 'resources'), {
-      overwrite: true,
-    });
+    await fs.copy(
+      path.join(releaseDir, 'resources'),
+      path.join(outDir, 'resources'),
+      {
+        overwrite: true,
+      },
+    );
   }
 
   const bundleDir = path.join(releaseDir, 'bundle');

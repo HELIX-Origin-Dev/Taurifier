@@ -9,7 +9,7 @@ weight: 2
 ## Development setup
 
 ```bash
-git clone https://github.com/HELIX-Origin-Dev/taurifier.git
+git clone https://github.com/HELIX-Origin-Dev/Taurifier.git
 cd taurifier
 npm install
 npm run build        # tsc: shared + src  (app template builds at wrap time)
@@ -21,7 +21,7 @@ Notes:
 
 - Run tests on the **built** output (`lib/`), not `src/` directly.
 - Coverage collection is disabled in the Jest config (the babel-plugin-istanbul instrumentation currently crashes on Node 26); `npx jest --coverage=false` is belt-and-suspenders.
-- Wrapping an app needs the managed Rust toolchain (auto-bootstrapped into `~/.cache/taurifier/` on first build) — see [Getting started](/user/getting-started/).
+- Wrapping an app needs a Rust toolchain from the user's own rustup installation (the builder never installs Rust itself) — see [Getting started](/user/getting-started/).
 
 ## Verification gate
 

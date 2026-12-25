@@ -120,31 +120,20 @@ test.each([
   );
 });
 
-test('consolidated --config merges builder keys under explicit CLI and extracts the tauri merge', async () => {
+test('--config is a plain Tauri merge config: whole file becomes tauriMerge, builder keys stay out', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taurifier-config-test-'));
   try {
-    const cfgPath = path.join(dir, 'build.config.json');
-    fs.writeFileSync(
-      cfgPath,
-      JSON.stringify({
-        platform: 'windows',
-        arch: 'x64',
-        bundleTargets: 'nsis,msi',
-        tauri: { bundle: { windows: { certificateThumbprint: 'ABC123' } } },
-      }),
-    );
+    const cfgPath = path.join(dir, 'windows-signing.conf.json');
+    const merge = { bundle: { windows: { signCommand: 'sign.cmd %1' } } };
+    fs.writeFileSync(cfgPath, JSON.stringify(merge));
     const result = await getOptions({
       targetUrl: 'https://example.com/',
       tray: 'false',
       config: cfgPath,
       arch: 'arm64',
     });
-    expect(result.packager.platform).toEqual('win32');
     expect(result.packager.arch).toEqual('arm64');
-    expect(result.packager.bundleTargets).toEqual('nsis,msi');
-    expect(result.packager.tauriMerge).toEqual({
-      bundle: { windows: { certificateThumbprint: 'ABC123' } },
-    });
+    expect(result.packager.tauriMerge).toEqual(merge);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

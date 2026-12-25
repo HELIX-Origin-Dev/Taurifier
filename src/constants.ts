@@ -2,7 +2,19 @@ import * as path from 'path';
 
 export const DEFAULT_APP_NAME = 'APP';
 
-export const PLACEHOLDER_APP_DIR = path.join(__dirname, './../', 'app');
+/** Single canonical template app: the Rust core (+ adblock crate)
+ * shared by webwrap generation and --scaffold template projects.
+ * Dynamic assembly: generation stamps a template/frameworks/<name>
+ * fragment over it; scaffolding copies it and generates the
+ * consuming-product files (package.json, .npmrc, build-app script)
+ * around it. One root folder (template/) carries both modes — no
+ * duplicated core copies. */
+export const CANONICAL_TEMPLATE_APP_DIR = path.join(
+  __dirname,
+  './../',
+  'template',
+  'app',
+);
 
 /**
  * Site-derived app name: the target URL's hostname first label,

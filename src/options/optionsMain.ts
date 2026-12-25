@@ -44,24 +44,80 @@ type CatalogEntry = {
 
 const CATALOG_COMBINED_URL = 'https://taurifier.helix-origin.club/index.json';
 const CATALOG_RAW_BASE =
-  'https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier-catalog/main';
+  'https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier-Catalog/main';
 
 const KNOWN_RAW_KEYS = new Set([
-  'adguard', 'adguardEnabled', 'alwaysOnTop', 'appVersion', 'arch', 'autostart', 'backgroundColor',
-  'blockExternalUrls', 'browserExtensions',
-  'bookmarksMenu', 'bounce', 'buildVersion', 'bundleTargets', 'tauriConfig', 'tauriMerge', 'clearCache',
+  'adguard',
+  'adguardEnabled',
+  'alwaysOnTop',
+  'appVersion',
+  'arch',
+  'autostart',
+  'backgroundColor',
+  'blockExternalUrls',
+  'browserExtensions',
+  'bookmarksMenu',
+  'bounce',
+  'buildVersion',
+  'bundleTargets',
+  'tauriConfig',
+  'tauriMerge',
+  'clearCache',
   'cloudflare',
-  'counter', 'crashReporter', 'disableContextMenu', 'disableDevTools',
-  'discordRpc', 'diskCacheSize', 'enableEs3Apis', 'fastQuit',
-  'fileDownloadOptions', 'framework', 'fullScreen', 'globalShortcuts',
-  'height', 'hideWindowFrame', 'icon', 'identifier', 'ignoreCertificate',
-  'ignoreGpuBlacklist', 'inject', 'insecure', 'installMode', 'internalUrls',
-  'lang', 'maxHeight', 'maximize', 'maxWidth', 'minHeight', 'minWidth',
-  'name', 'out', 'overwrite', 'platform', 'portable', 'processEnvs',
-  'protocol', 'proxy', 'proxyRules', 'quiet', 'showMenuBar',
-  'signingIdentity', 'singleInstance', 'strictInternalUrls', 'template',
-  'targetUrl', 'tauriOptions', 'theme',
-  'titleBarStyle', 'tray', 'updater', 'verbose', 'width', 'x', 'y', 'zoom',
+  'counter',
+  'crashReporter',
+  'disableContextMenu',
+  'disableDevTools',
+  'discordRpc',
+  'diskCacheSize',
+  'enableEs3Apis',
+  'fastQuit',
+  'fileDownloadOptions',
+  'framework',
+  'fullScreen',
+  'globalShortcuts',
+  'height',
+  'hideWindowFrame',
+  'icon',
+  'identifier',
+  'ignoreCertificate',
+  'ignoreGpuBlacklist',
+  'inject',
+  'insecure',
+  'installMode',
+  'internalUrls',
+  'lang',
+  'maxHeight',
+  'maximize',
+  'maxWidth',
+  'minHeight',
+  'minWidth',
+  'name',
+  'out',
+  'overwrite',
+  'platform',
+  'portable',
+  'processEnvs',
+  'protocol',
+  'proxy',
+  'proxyRules',
+  'quiet',
+  'showMenuBar',
+  'signingIdentity',
+  'singleInstance',
+  'strictInternalUrls',
+  'template',
+  'targetUrl',
+  'tauriOptions',
+  'theme',
+  'titleBarStyle',
+  'tray',
+  'updater',
+  'verbose',
+  'width',
+  'x',
+  'y',
+  'zoom',
 ]);
 
 /** Electron-only catalogue keys: removed outright (Tauri v2 webviews
@@ -80,7 +136,9 @@ function sanitizeCatalogOptions(
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(options ?? {})) {
     if (ELECTRON_ONLY_KEYS.has(key)) {
-      log.debug(`Dropping Electron-only catalogue key "${key}" from ${source}.`);
+      log.debug(
+        `Dropping Electron-only catalogue key "${key}" from ${source}.`,
+      );
     } else if (KNOWN_RAW_KEYS.has(key)) {
       out[key] = value;
     } else {
@@ -137,7 +195,7 @@ async function loadCatalogEntry(id: string): Promise<CatalogEntry> {
         ? (JSON.parse(text) as Record<string, unknown>)
         : (parseYaml(text) as Record<string, unknown>);
       if (parsed && typeof parsed === 'object') {
-        return { ...parsed, id } as CatalogEntry;
+        return { ...parsed, id };
       }
     } catch (err) {
       log.warn(`Could not parse catalogue profile ${rel}: ${String(err)}`);
@@ -149,17 +207,14 @@ async function loadCatalogEntry(id: string): Promise<CatalogEntry> {
 }
 
 /**
- * Precedence: explicit CLI args > --config > --options-file >
- * --catalog entry.
+ * Precedence: explicit CLI args > --options-file > --catalog entry.
  * Catalogue entries supply target URL, name, options and remote
  * inject files (the site fixes that make the wrap work natively).
  *
- * --config is the consolidated build config: one JSON file whose
- * top-level builder keys (platform, arch, bundleTargets, ...)
- * merge like an options file, plus an optional `tauri` object
- * carrying the Tauri merge config (e.g. Windows signing). A file
- * with neither builder keys nor a `tauri` object is treated as a
- * plain Tauri merge config (legacy --config behavior).
+ * --config is a Tauri merge config (same semantics as
+ * `tauri build --config`): the whole file merges over tauri.conf
+ * via tauriMerge. It carries no builder keys — platform/arch/
+ * bundleTargets come from their own flags or --options-file.
  */
 async function applyCatalogAndOptionsFile(
   input: RawOptions,
@@ -204,21 +259,7 @@ async function applyCatalogAndOptionsFile(
     const parsed = parseJson<Record<string, unknown>>(
       fs.readFileSync(input.config).toString(),
     );
-    const tauriPart =
-      parsed && typeof parsed.tauri === 'object' && parsed.tauri !== null
-        ? (parsed.tauri as Record<string, unknown>)
-        : null;
-    const builderPart: Record<string, unknown> = {};
-    for (const key of KNOWN_RAW_KEYS) {
-      if (parsed && key in parsed) builderPart[key] = parsed[key];
-    }
-    if (tauriPart || Object.keys(builderPart).length > 0) {
-      Object.assign(base, sanitizeCatalogOptions(builderPart, input.config));
-      if (tauriPart) base.tauriMerge = tauriPart;
-    } else if (parsed) {
-      // Legacy plain Tauri merge config file.
-      base.tauriMerge = parsed;
-    }
+    if (parsed) base.tauriMerge = parsed;
   }
 
   const defined: Record<string, unknown> = {};
@@ -259,9 +300,9 @@ async function applyCatalogAndOptionsFile(
         continue;
       }
       const url = `${CATALOG_RAW_BASE}/${rel}`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(10000) }).catch(
-        () => null,
-      );
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
       if (!res || !res.ok) {
         log.warn(`Could not fetch catalogue adguard rules ${url}; skipping.`);
         continue;
@@ -272,9 +313,7 @@ async function applyCatalogAndOptionsFile(
     }
     merged.adguard = [
       ...localAdguard,
-      ...((merged.adguard ?? []) as string[]).filter(
-        (p) => !catalogAdguard.includes(p),
-      ),
+      ...(merged.adguard ?? []).filter((p) => !catalogAdguard.includes(p)),
     ];
   }
   return merged;
@@ -318,13 +357,17 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
       accessibilityPrompt: true,
       adguard: rawOptions.adguard ?? [],
       adguardEnabled:
-        rawOptions.adguardEnabled ?? (rawOptions.adguard?.length ? true : false),
+        rawOptions.adguardEnabled ??
+        (rawOptions.adguard?.length ? true : false),
       adguardSupplement: [],
       alwaysOnTop: rawOptions.alwaysOnTop ?? false,
       autostart: rawOptions.autostart ?? false,
       discordRpc: rawOptions.discordRpc,
       protocol: rawOptions.protocol
-        ? rawOptions.protocol.split(',').map((s) => s.trim()).filter(Boolean)
+        ? rawOptions.protocol
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
         : undefined,
       updater:
         typeof rawOptions.updater === 'string'
@@ -343,7 +386,9 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
       disableDevTools: rawOptions.disableDevTools ?? false,
       disableGpu: rawOptions.disableGpu ?? false,
       diskCacheSize: rawOptions.diskCacheSize,
-      fileDownloadOptions: parseFileDownloadOptions(rawOptions.fileDownloadOptions),
+      fileDownloadOptions: parseFileDownloadOptions(
+        rawOptions.fileDownloadOptions,
+      ),
       enableEs3Apis: rawOptions.enableEs3Apis ?? false,
       fastQuit: rawOptions.fastQuit ?? false,
       fullScreen: rawOptions.fullScreen ?? false,

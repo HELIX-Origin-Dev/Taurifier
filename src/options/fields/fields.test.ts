@@ -45,7 +45,7 @@ describe('fields', () => {
         showMenuBar: false,
         singleInstance: false,
         strictInternalUrls: false,
-            theme: undefined,
+        theme: undefined,
         titleBarStyle: undefined,
         tray: 'false',
         verbose: false,

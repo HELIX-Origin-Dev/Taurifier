@@ -14,8 +14,8 @@ Taurifier **53.0.0** is published on GitHub Packages as `@helix-origin-dev/tauri
 
 ## Requirements
 
-- **Node.js ≥ 22.12** (with npm) to run the Taurifier CLI.
-- **Rust is handled for you.** On the first build, Taurifier bootstraps its own managed Rust toolchain into its shared cache (`~/.cache/taurifier/.rustup` + `~/.cache/taurifier/.cargo`) — like Electron's cache used to work. You never install Rust by hand, and a system-installed Rust (if you have one) is left untouched and unused by Taurifier. First builds take a while (toolchain + dependency compile); later builds reuse the shared cargo cache and are much faster.
+- **Node.js ≥ 24 (LTS)** (with npm) to run the Taurifier CLI — older majors are refused at startup.
+- **Rust is your own.** Taurifier builds with your existing rustup/cargo installation, resolved exactly as rustup resolves it (`RUSTUP_HOME`/`CARGO_HOME`, else `~/.rustup` + `~/.cargo`) — it never redirects Rust homes into a builder cache and never installs Rust itself (install rustup first; the builder fails with guidance when none is found). First builds take a while (dependency compile); later builds reuse your cargo cache and are much faster.
 
 ## Launch
 
@@ -29,14 +29,14 @@ taurifier --version
 Or install from a clone:
 
 ```bash
-git clone https://github.com/HELIX-Origin-Dev/taurifier.git
+git clone https://github.com/HELIX-Origin-Dev/Taurifier.git
 cd taurifier
 npm install
 npm run build
 npm link   # optional: puts `taurifier` on your PATH
 ```
 
-The clone path builds the CLI from source. Frontend scaffolds live under `frameworks/` (vanilla default, svelte, react, vue) on the canonical Rust core under `app/src-tauri/`; their dependencies are installed per-workspace at wrap time into the shared cache (nothing else to pre-install).
+The clone path builds the CLI from source. Frontend scaffolds live under `template/frameworks/` (vanilla default, svelte, react, vue) on the canonical Rust core under `template/app/src-tauri/`; their dependencies are installed per-workspace at wrap time (nothing else to pre-install).
 
 ## First run
 

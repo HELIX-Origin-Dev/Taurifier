@@ -1,16 +1,16 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/branding/banners/readme-banner-1280x320-light.png">
-    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="Taurifier Banner" width="100%">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/branding/banners/readme-banner-1280x320-light.stamped.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/branding/banners/readme-banner-1280x320-dark.stamped.png" alt="Taurifier Banner" width="100%">
   </picture>
 </p>
 
 # Taurifier
 
 <p>
-  <a href="https://github.com/HELIX-Origin-Dev/taurifier/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
-  <a href="https://taurifier.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/taurifier/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="https://github.com/HELIX-Origin-Dev/taurifier/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/Taurifier/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/Taurifier/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
+  <a href="https://taurifier.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/Taurifier/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/Taurifier/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
 </p>
 
 **Turn any website into a native desktop app.** Taurifier is the maintained revival of the archived [Nativefier](https://github.com/nativefier/nativefier) (52.0.0) under its new name: same command-line usage and versioning system, now building apps with **Tauri v2**. Sites load in your operating system's native webview — WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux — with its stock platform user agent, inside a small native shell (tray, menus, window options).
@@ -38,14 +38,14 @@ taurifier --version
 Or install from a clone:
 
 ```bash
-git clone https://github.com/HELIX-Origin-Dev/taurifier.git
+git clone https://github.com/HELIX-Origin-Dev/Taurifier.git
 cd taurifier
 npm install
 npm run build
 npm link   # optional: puts `taurifier` on your PATH
 ```
 
-Requirements: **Node.js ≥ 22.12**. Rust is bootstrapped automatically into Taurifier's own shared cache (`~/.cache/taurifier/`) on first build — you never install it manually, and a system-installed Rust is left untouched and unused by Taurifier. First builds are slow (toolchain + dependency compile); later builds reuse the shared cargo cache.
+Requirements: **Node.js ≥ 24 (LTS)** and a Rust toolchain (via rustup — Taurifier never installs Rust itself; with none found it fails with install guidance). The CLI enforces the Node floor at startup. Taurifier uses your own rustup/cargo installation exactly as rustup resolves it (`RUSTUP_HOME`/`CARGO_HOME` env, else `~/.rustup` + `~/.cargo`) and never redirects Rust homes into a builder cache. First builds are slow (dependency compile); later builds reuse your cargo cache.
 
 ```bash
 taurifier 'https://web.whatsapp.com'
@@ -93,9 +93,9 @@ taurifier --scaffold ./my-app
 
 ## See it in action
 
-![Walkthrough animation](https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/taurifier-walkthrough.gif)
+![Walkthrough animation](https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/taurifier-walkthrough.gif)
 
-![Example of a wrapped app in the macOS dock](https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier/main/.github/dock-screenshot.png)
+![Example of a wrapped app in the macOS dock](https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/dock-screenshot.png)
 
 (The preview media above is carried over from upstream Nativefier — the wrapped-app experience it shows is unchanged; the new Taurifier branding kit lives under `.github/branding/` alongside it.)
 
@@ -111,4 +111,4 @@ See the [developer documentation](https://taurifier.helix-origin.club/developer/
 
 ## History & license
 
-Taurifier continues Nativefier's versioning and changelog from `52.0.0` (first Taurifier version: `53.0.0`); the full history is preserved in [CHANGELOG.md](https://github.com/HELIX-Origin-Dev/taurifier/blob/main/CHANGELOG.md). MIT-licensed, as upstream was.
+Taurifier continues Nativefier's versioning and changelog from `52.0.0` (first Taurifier version: `53.0.0`); the full history is preserved in [CHANGELOG.md](https://github.com/HELIX-Origin-Dev/Taurifier/blob/main/CHANGELOG.md). MIT-licensed, as upstream was.

@@ -85,4 +85,4 @@ The builder copies its canonical Rust core to a scratch workspace, stamps the `-
 
 ## Return value & errors
 
-`buildTaurifierApp` resolves to the output directory path containing the binary and bundles. It rejects on: missing framework scaffold, missing Rust toolchain bootstrap failure, unsupported platform, existing output with `noOverwrite` enabled (`--no-overwrite`), and any child-process failure (npm/tauri/cargo output tail included in the error). The CLI exits `1` on build failure. Nothing is returned silently on partial output — an empty result is an error.
+`buildTaurifierApp` resolves to the output directory path containing the binary and bundles. It rejects on: missing framework scaffold, missing Rust toolchain, unsupported platform, existing output with `noOverwrite` enabled (`--no-overwrite`), and any child-process failure (npm/tauri/cargo output tail included in the error). The CLI exits `1` on build failure. Nothing is returned silently on partial output — an empty result is an error.

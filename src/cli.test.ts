@@ -68,9 +68,7 @@ describe('initArgs + parseArgs', () => {
   });
 
   test('scaffold name-first form without URL', () => {
-    const args = parseArgs(
-      initArgs(['--scaffold', '/tmp/tpl', 'Example App']),
-    );
+    const args = parseArgs(initArgs(['--scaffold', '/tmp/tpl', 'Example App']));
     expect(args.scaffold).toBe('/tmp/tpl');
     expect(args.name).toBe('Example App');
     expect(args.targetUrl).toBeUndefined();

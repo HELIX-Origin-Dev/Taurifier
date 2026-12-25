@@ -36,7 +36,11 @@ describe('app name resolution', () => {
 
   test('defaults to the site host name when --name is empty', async () => {
     const result = await name({
-      packager: { name: '', targetUrl: 'https://www.youtube.com/watch', platform: 'mac' },
+      packager: {
+        name: '',
+        targetUrl: 'https://www.youtube.com/watch',
+        platform: 'mac',
+      },
     });
     expect(result).toBe('Youtube');
   });

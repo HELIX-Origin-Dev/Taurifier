@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { DownloadResult } from '../helpers/helpers';
 
 const RAW_INDEX_URL =
-  'https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier-icons/main/index.json';
+  'https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier-Icons/main/index.json';
 const COMBINED_URL = 'https://taurifier.helix-origin.club/index.json';
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -37,15 +37,28 @@ export function matchDefinition(
   host: string,
 ): IconDefinition | undefined {
   return definitions.find((d) => {
-    if (d.domains?.some((dom) => host === dom.toLowerCase() || host.endsWith(`.${dom.toLowerCase()}`))) {
+    if (
+      d.domains?.some(
+        (dom) =>
+          host === dom.toLowerCase() || host.endsWith(`.${dom.toLowerCase()}`),
+      )
+    ) {
       return true;
     }
-    return d.slug ? targetUrl.toLowerCase().includes(d.slug.toLowerCase()) : false;
+    return d.slug
+      ? targetUrl.toLowerCase().includes(d.slug.toLowerCase())
+      : false;
   });
 }
 
 function pngDims(buf: Buffer): { w: number; h: number } | null {
-  if (buf.length > 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+  if (
+    buf.length > 24 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
     return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
   }
   return null;
@@ -53,7 +66,11 @@ function pngDims(buf: Buffer): { w: number; h: number } | null {
 
 /** Extract the largest PNG frame from ICO bytes (frames may be BMP). */
 export function largestIcoPng(buf: Buffer): Buffer | null {
-  if (buf.length < 22 || buf.readUInt16LE(0) !== 0 || buf.readUInt16LE(2) !== 1) {
+  if (
+    buf.length < 22 ||
+    buf.readUInt16LE(0) !== 0 ||
+    buf.readUInt16LE(2) !== 1
+  ) {
     return null;
   }
   const count = buf.readUInt16LE(4);
@@ -86,7 +103,13 @@ export function decodeIcoBmpFrame(
   const planes = frame.readUInt16LE(20);
   const bpp = frame.readUInt16LE(22);
   const compression = frame.readUInt32LE(24);
-  if (width <= 0 || heightRaw <= 0 || planes !== 1 || bpp !== 32 || compression !== 0) {
+  if (
+    width <= 0 ||
+    heightRaw <= 0 ||
+    planes !== 1 ||
+    bpp !== 32 ||
+    compression !== 0
+  ) {
     return null;
   }
   const height = Math.floor(heightRaw / 2);
@@ -99,7 +122,8 @@ export function decodeIcoBmpFrame(
     for (let x = 0; x < width; x++) {
       const si = 40 + (srcRow * width + x) * 4;
       const di = (y * width + x) * 4;
-      const maskByte = frame[40 + xorBytes + srcRow * maskRowBytes + Math.floor(x / 8)] ?? 0;
+      const maskByte =
+        frame[40 + xorBytes + srcRow * maskRowBytes + Math.floor(x / 8)] ?? 0;
       const maskedOut = (maskByte >> (7 - (x % 8))) & 1;
       rgba[di] = frame[si + 2]; // R
       rgba[di + 1] = frame[si + 1]; // G
@@ -113,11 +137,20 @@ export function decodeIcoBmpFrame(
 
 function isConvertibleRaster(buf: Buffer): boolean {
   // WebP: RIFF....WEBP; JPEG: FF D8 FF; GIF: GIF87a/GIF89a; AVIF: ftyp avif/avis.
-  if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+  if (
+    buf.length >= 12 &&
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  ) {
     return true;
   }
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
-  if (buf.length >= 6 && (buf.toString('ascii', 0, 6) === 'GIF87a' || buf.toString('ascii', 0, 6) === 'GIF89a')) {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)
+    return true;
+  if (
+    buf.length >= 6 &&
+    (buf.toString('ascii', 0, 6) === 'GIF87a' ||
+      buf.toString('ascii', 0, 6) === 'GIF89a')
+  ) {
     return true;
   }
   if (
@@ -133,7 +166,11 @@ function isConvertibleRaster(buf: Buffer): boolean {
 /** Largest ICO frame as PNG (PNG frames pass through; BMP frames are
  * decoded and re-encoded via sharp). */
 async function bestIcoAsPng(buf: Buffer): Promise<Buffer | null> {
-  if (buf.length < 22 || buf.readUInt16LE(0) !== 0 || buf.readUInt16LE(2) !== 1) {
+  if (
+    buf.length < 22 ||
+    buf.readUInt16LE(0) !== 0 ||
+    buf.readUInt16LE(2) !== 1
+  ) {
     return null;
   }
   const count = buf.readUInt16LE(4);
@@ -169,7 +206,10 @@ async function bestIcoAsPng(buf: Buffer): Promise<Buffer | null> {
 
 function isSvg(buf: Buffer): boolean {
   const head = buf.subarray(0, 512).toString('utf8').trimStart();
-  return head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'));
+  return (
+    head.startsWith('<svg') ||
+    (head.startsWith('<?xml') && head.includes('<svg'))
+  );
 }
 
 async function fetchBytes(url: string): Promise<Buffer | null> {
@@ -202,13 +242,17 @@ type IndexLike = {
 
 async function fetchDefinitions(): Promise<EngineConfig> {
   for (const url of [COMBINED_URL, RAW_INDEX_URL]) {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) }).catch(
+      () => null,
+    );
     if (!res || !res.ok) continue;
     const data = (await res.json().catch(() => null)) as IndexLike | null;
     const defs = data?.definitions ?? data?.indexes?.icons?.definitions;
     if (Array.isArray(defs) && defs.length > 0) {
       const cfg =
-        data?.engine ?? data?.iconEngine ?? data?.indexes?.icons?.engine ??
+        data?.engine ??
+        data?.iconEngine ??
+        data?.indexes?.icons?.engine ??
         data?.indexes?.icons?.iconEngine;
       const minPx =
         typeof cfg?.minPx === 'number' && cfg.minPx >= 16 ? cfg.minPx : MIN_PX;
@@ -239,7 +283,9 @@ async function htmlIconCandidates(origin: string): Promise<string[]> {
       // skip malformed href
     }
   }
-  for (const m of html.matchAll(/property=["']og:image["'][^>]*content=["']([^"']+)["']/gi)) {
+  for (const m of html.matchAll(
+    /property=["']og:image["'][^>]*content=["']([^"']+)["']/gi,
+  )) {
     try {
       urls.add(new URL(m[1], `${origin}/`).href);
     } catch {
@@ -278,8 +324,9 @@ export async function inferIconFromDefinitions(
   const definition = matchDefinition(definitions, targetUrl, host);
 
   const candidates: string[] = [];
-  const add = (u: string) => {
-    if (!candidates.includes(u) && candidates.length < MAX_CANDIDATES) candidates.push(u);
+  const add = (u: string): void => {
+    if (!candidates.includes(u) && candidates.length < MAX_CANDIDATES)
+      candidates.push(u);
   };
   for (const p of definition?.paths ?? []) {
     try {
@@ -288,7 +335,8 @@ export async function inferIconFromDefinitions(
       // skip malformed definition path
     }
   }
-  for (const u of await htmlIconCandidates(origin).catch(() => [] as string[])) add(u);
+  for (const u of await htmlIconCandidates(origin).catch(() => [] as string[]))
+    add(u);
   for (const p of genericPaths) add(`${origin}${p}`);
 
   let best: { data: Buffer; area: number } | null = null;
@@ -303,12 +351,17 @@ export async function inferIconFromDefinitions(
     }
     if (isSvg(buf)) {
       try {
-        const rendered = new Resvg(buf, { fitTo: { mode: 'width', value: 512 } }).render();
+        const rendered = new Resvg(buf, {
+          fitTo: { mode: 'width', value: 512 },
+        }).render();
         const png = Buffer.from(rendered.asPng());
         log.debug(`Icon engine rasterized SVG from ${url}`);
-        if (!best || 512 * 512 > best.area) best = { data: png, area: 512 * 512 };
+        if (!best || 512 * 512 > best.area)
+          best = { data: png, area: 512 * 512 };
       } catch (err) {
-        log.debug(`Icon engine SVG rasterize failed for ${url}: ${String(err)}`);
+        log.debug(
+          `Icon engine SVG rasterize failed for ${url}: ${String(err)}`,
+        );
       }
       continue;
     }
@@ -322,7 +375,10 @@ export async function inferIconFromDefinitions(
       continue;
     }
     if (isConvertibleRaster(buf)) {
-      const converted = await sharp(buf).png().toBuffer().catch(() => null);
+      const converted = await sharp(buf)
+        .png()
+        .toBuffer()
+        .catch(() => null);
       if (converted) {
         const cDims = pngDims(converted);
         if (cDims && Math.max(cDims.w, cDims.h) >= minPx) {

@@ -14,7 +14,7 @@ hero:
       url: /user/getting-started/
       style: primary
     - label: GitHub Repository
-      url: https://github.com/HELIX-Origin-Dev/taurifier
+      url: https://github.com/HELIX-Origin-Dev/Taurifier
 ---
 
 <p align="center">
@@ -31,7 +31,7 @@ Welcome to the documentation for **Taurifier**, the maintained revival of the ar
 flowchart LR
     CLI["taurifier &lt;url&gt; [options]<br/>(CLI or programmatic API)"] --> Options["Normalize options<br/>defaults, name/icon inference"]
     Options --> Templates["Resolve templates<br/>app + paired installer (opt-in)"]
-    Templates --> Toolchain["Managed Rust toolchain<br/>(~/.cache/taurifier, first-build bootstrap)"]
+    Templates --> Toolchain["Your Rust toolchain<br/>(rustup homes as rustup resolves them)"]
     Toolchain --> Build["tauri build<br/>native webview, stock UA"]
     Build --> Installers["Installers + app binary<br/>Windows / macOS / Linux"]
 ```
@@ -46,7 +46,7 @@ flowchart LR
 | **Same CLI** | `taurifier <targetUrl> [outputDirectory] [options]` — Nativefier's usage and versioning continue under the new name (52.0.0 → first Taurifier 53.0.0). |
 | **Native Webview** | Tauri v2 on WebView2 / WKWebView / WebKitGTK with the stock platform user agent; sites load directly, with tray, menus, and window options. |
 | **Templates** | Opt-in app + installer template pairing (`--app-template`, `--installer-template`); unspecified means the bundled Svelte app template and generic `stock` installer. |
-| **Managed Toolchain** | Taurifier owns its Rust homes under `~/.cache/taurifier/` and bootstraps on first build — system Rust is never required or touched. |
+| **Your Toolchain** | Taurifier builds with your own rustup/cargo installation exactly as rustup resolves it — Rust homes are never redirected into a builder cache. |
 | **Cross-Platform** | Windows, macOS, and Linux installers from one codebase, with per-OS platform modules in every template. |
 
 ## Status
@@ -58,6 +58,6 @@ Taurifier is not yet published as a package release — install it from a clone 
 - **[Getting Started](/user/getting-started/)** — Install Taurifier from source, wrap your first website, and understand what a build produces.
 - **[CLI Reference](/user/cli-reference/)** — Every option, with Tauri-era additions and what replaced removed Taurifier options.
 - **[Templates](/user/templates/)** — Opt-in app and installer templates, premade per-site templates, and writing your own.
-- **[Troubleshooting](/user/troubleshooting/)** — Slow first builds, toolchain bootstrap, icons, sign-in, and clipping fixes.
+- **[Troubleshooting](/user/troubleshooting/)** — Slow first builds, toolchain setup, icons, sign-in, and clipping fixes.
 - **[Architecture](/developer/architecture/)** — How Taurifier turns a URL into a Tauri app: pipeline, template contract, and caches.
 - **[Testing and CI](/developer/testing-and-ci/)** — Verification gates, the org lab CI, versioning, and changelog policy.

@@ -2,11 +2,7 @@ import * as path from 'path';
 import { writeFile } from 'fs';
 import { promisify } from 'util';
 
-import {
-  downloadFile,
-  DownloadResult,
-  getTempDir,
-} from '../helpers/helpers';
+import { downloadFile, DownloadResult, getTempDir } from '../helpers/helpers';
 import * as log from 'loglevel';
 
 import { inferIconFromDefinitions } from './iconEngine';
@@ -15,7 +11,8 @@ const writeFileAsync = promisify(writeFile);
 
 // Per-repo fallback fetches the raw index.json from the repo itself
 // (siblings have no Pages sites; get the file straight from GitHub).
-const CATALOGUE_URL = 'https://raw.githubusercontent.com/HELIX-Origin-Dev/taurifier-icons/main/index.json';
+const CATALOGUE_URL =
+  'https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier-Icons/main/index.json';
 const COMBINED_URL = 'https://taurifier.helix-origin.club/index.json';
 
 type CatalogueEntry = {
@@ -33,8 +30,15 @@ function matchCatalogueEntry(
   const match = entries.find((e) => {
     const url = (e.iconUrl || e.icon || '').trim();
     if (!url) return false;
-    if (e.domains?.some((d) => host === d.toLowerCase() || host.endsWith(`.${d.toLowerCase()}`))) return true;
-    return e.slug ? targetUrl.toLowerCase().includes(e.slug.toLowerCase()) : false;
+    if (
+      e.domains?.some(
+        (d) => host === d.toLowerCase() || host.endsWith(`.${d.toLowerCase()}`),
+      )
+    )
+      return true;
+    return e.slug
+      ? targetUrl.toLowerCase().includes(e.slug.toLowerCase())
+      : false;
   });
   return match ? (match.iconUrl || match.icon || '').trim() : '';
 }
@@ -47,7 +51,7 @@ async function fetchJson(url: string): Promise<unknown> {
 
 /**
  * Catalogue URL resolution. Primary source is the COMBINED index
- * (taurifier.helix-origin.club/index.json â€” the single endpoint
+ * (taurifier.helix-origin.club/index.json -- the single endpoint
  * aggregating all taurifier-* siblings); the per-repo icons index
  * is the fallback when the combined domain is unavailable or does
  * not (yet) carry entries. Entries reference hosted official icons
@@ -58,7 +62,7 @@ async function fetchJson(url: string): Promise<unknown> {
 async function inferIconFromCatalogue(
   targetUrl: string,
 ): Promise<DownloadResult | undefined> {
-  let host = '';
+  let host: string;
   try {
     host = new URL(targetUrl).hostname.toLowerCase();
   } catch {
@@ -69,7 +73,10 @@ async function inferIconFromCatalogue(
     icons?: CatalogueEntry[];
     catalogue?: CatalogueEntry[];
     indexes?: Record<string, { items?: CatalogueEntry[] }>;
-    repos?: Array<{ entries?: CatalogueEntry[]; index?: { entries?: CatalogueEntry[] } }>;
+    repos?: Array<{
+      entries?: CatalogueEntry[];
+      index?: { entries?: CatalogueEntry[] };
+    }>;
   };
   const collect = (data: unknown): CatalogueEntry[] => {
     const d = data as CombinedLike | null;
@@ -80,9 +87,12 @@ async function inferIconFromCatalogue(
       ...((r as { icons?: CatalogueEntry[] }).icons ?? []),
       ...((r as { catalogue?: CatalogueEntry[] }).catalogue ?? []),
       ...((r.index as { icons?: CatalogueEntry[] } | undefined)?.icons ?? []),
-      ...((r.index as { catalogue?: CatalogueEntry[] } | undefined)?.catalogue ?? []),
+      ...((r.index as { catalogue?: CatalogueEntry[] } | undefined)
+        ?.catalogue ?? []),
     ]);
-    const fromIndexes = Object.values(d.indexes ?? {}).flatMap((ix) => ix.items ?? []);
+    const fromIndexes = Object.values(d.indexes ?? {}).flatMap(
+      (ix) => ix.items ?? [],
+    );
     return [
       ...(d.entries ?? []),
       ...(d.icons ?? []),
@@ -92,9 +102,15 @@ async function inferIconFromCatalogue(
     ];
   };
   for (const url of [COMBINED_URL, CATALOGUE_URL]) {
-    const iconUrl = matchCatalogueEntry(collect(await fetchJson(url)), targetUrl, host);
+    const iconUrl = matchCatalogueEntry(
+      collect(await fetchJson(url)),
+      targetUrl,
+      host,
+    );
     if (iconUrl) {
-      log.debug(`Inferring icon from catalogue URL for ${targetUrl}: ${iconUrl}`);
+      log.debug(
+        `Inferring icon from catalogue URL for ${targetUrl}: ${iconUrl}`,
+      );
       return downloadFile(iconUrl);
     }
   }
@@ -107,7 +123,13 @@ const PROVIDER_UA =
 /** True when buf is a PNG (magic bytes) of at least minPx on both dims it matters: max(w,h). */
 function pngSizeAtLeast(buf: Buffer, minPx: number): boolean {
   if (buf.length <= 24) return false;
-  if (!(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)) return false;
+  if (!(
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ))
+    return false;
   const w = buf.readUInt32BE(16);
   const h = buf.readUInt32BE(20);
   return Math.max(w, h) >= minPx;
@@ -125,7 +147,7 @@ function pngSizeAtLeast(buf: Buffer, minPx: number): boolean {
 async function inferIconFromProviders(
   targetUrl: string,
 ): Promise<DownloadResult | undefined> {
-  let host = '';
+  let host: string;
   try {
     host = new URL(targetUrl).hostname.toLowerCase().replace(/^www\./, '');
   } catch {
@@ -145,7 +167,9 @@ async function inferIconFromProviders(
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);
     if (!res || !res.ok) continue;
-    const buf = Buffer.from(await res.arrayBuffer().catch(() => new ArrayBuffer(0)));
+    const buf = Buffer.from(
+      await res.arrayBuffer().catch(() => new ArrayBuffer(0)),
+    );
     if (buf.length > 0 && pngSizeAtLeast(buf, 144)) {
       log.debug(`Inferring icon from provider for ${targetUrl}: ${url}`);
       return { ext: '.png', data: buf };
@@ -179,7 +203,11 @@ async function inferIconFromCommons(
         string,
         {
           title?: string;
-          imageinfo?: Array<{ thumburl?: string; url?: string; width?: number }>;
+          imageinfo?: Array<{
+            thumburl?: string;
+            url?: string;
+            width?: number;
+          }>;
         }
       >;
     };
@@ -196,9 +224,13 @@ async function inferIconFromCommons(
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);
     if (!imgRes || !imgRes.ok) continue;
-    const buf = Buffer.from(await imgRes.arrayBuffer().catch(() => new ArrayBuffer(0)));
+    const buf = Buffer.from(
+      await imgRes.arrayBuffer().catch(() => new ArrayBuffer(0)),
+    );
     if (buf.length > 0 && pngSizeAtLeast(buf, 144)) {
-      log.debug(`Inferring icon from Wikimedia Commons (${page.title}): ${thumb}`);
+      log.debug(
+        `Inferring icon from Wikimedia Commons (${page.title}): ${thumb}`,
+      );
       return { ext: '.png', data: buf };
     }
   }
@@ -216,7 +248,9 @@ async function inferIconFromWikipedia(
   slug: string,
 ): Promise<DownloadResult | undefined> {
   if (!slug) return undefined;
-  const titles = [...new Set([slug, slug.charAt(0).toUpperCase() + slug.slice(1)])];
+  const titles = [
+    ...new Set([slug, slug.charAt(0).toUpperCase() + slug.slice(1)]),
+  ];
   for (const title of titles) {
     const res = await fetch(
       `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
@@ -245,7 +279,9 @@ async function inferIconFromWikipedia(
       signal: AbortSignal.timeout(8000),
     }).catch(() => null);
     if (!imgRes || !imgRes.ok) continue;
-    const buf = Buffer.from(await imgRes.arrayBuffer().catch(() => new ArrayBuffer(0)));
+    const buf = Buffer.from(
+      await imgRes.arrayBuffer().catch(() => new ArrayBuffer(0)),
+    );
     if (buf.length > 0 && pngSizeAtLeast(buf, 144)) {
       log.debug(`Inferring icon from Wikipedia (${data.title}): ${thumb}`);
       return { ext: '.png', data: buf };

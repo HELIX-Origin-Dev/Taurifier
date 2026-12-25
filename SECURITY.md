@@ -19,9 +19,12 @@ webview (WebView2 / WKWebView / WebKitGTK). Its security posture:
   Options a user passes at build time (e.g. basic-auth credentials) are
   baked into their own generated app — treat generated apps accordingly
   and never share a build used with real credentials.
-- **Managed toolchain isolation.** Builds use Taurifier's own managed Rust
-  toolchain and caches under `~/.cache/taurifier/`; system toolchains are
-  not modified.
+- **Your Rust toolchain, as rustup resolves it.** Builds use the user's
+  own rustup/cargo homes (`RUSTUP_HOME`/`CARGO_HOME`, else `~/.rustup` +
+  `~/.cargo`); Taurifier never redirects them into its cache, and
+  likewise leaves npm's own cache alone. Its own cache under
+  `~/.cache/taurifier/` holds only Taurifier-produced reuse
+  material (compiled dependencies, templates).
 - **Downloads are opt-in.** App-managed download handling and save prompts
   exist only when `--downloads-enabled` / `--save-as` are passed.
 
@@ -36,7 +39,7 @@ release. Taurifier continues Nativefier's versioning from `52.0.0`
 Please report responsibly:
 
 - Open a **Private Security Advisory** on
-  [GitHub Security Advisories](https://github.com/HELIX-Origin-Dev/taurifier/security/advisories/new).
+  [GitHub Security Advisories](https://github.com/HELIX-Origin-Dev/Taurifier/security/advisories/new).
 - Do not publicly disclose issues before a fix is available.
 - Include your OS, Taurifier version, the exact command/options used,
   reproduction steps, and expected vs. actual behaviour. Verbose logs

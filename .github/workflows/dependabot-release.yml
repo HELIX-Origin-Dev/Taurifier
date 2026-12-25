@@ -74,8 +74,8 @@ jobs:
           echo "version: $CUR -> $NEXT"
           echo "$NEXT" > VERSION
           if [ -f package.json ]; then npm version "$NEXT" --no-git-tag-version >/dev/null; fi
-          sed -i "s/^version = \".*\"/version = \"$NEXT\"/" app/src-tauri/Cargo.toml
-          sed -i "s/\"version\": \".*\"/\"version\": \"$NEXT\"/" app/src-tauri/tauri.conf.json
+          sed -i "s/^version = \".*\"/version = \"$NEXT\"/" template/app/src-tauri/Cargo.toml
+          sed -i "s/\"version\": \".*\"/\"version\": \"$NEXT\"/" template/app/src-tauri/tauri.conf.json
           SUBJECT=$(printf '%s' "$COMMIT_SUBJECT" | head -n 1)
           DATE=$(date -u +%F)
           awk -v ver="$NEXT" -v date="$DATE" -v subj="$SUBJECT" '

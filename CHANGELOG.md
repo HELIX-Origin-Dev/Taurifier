@@ -4,6 +4,20 @@ All notable changes to **Taurifier** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [53.3.0] - 2026-12-25
+
+Final 53.x TypeScript builder update before the 54.x Rust rewrite: raises the Node.js floor to 24 LTS, unifies templates under `template/`, keeps user-owned Rust/npm homes untouched, restores plain Tauri `--config` merge semantics, and clears all ESLint/Prettier findings.
+
+### Changed
+
+- **Node.js floor raised to 24 LTS:** `engines.node` is now `>=24.0.0` (22 is end-of-life and no longer relied on), `@types/node` bumped to `^24`, `.nvmrc` updated, `package-lock.json` synced, and the CLI enforces the floor at startup with install guidance. Workflows already resolve `lts/*`.
+- **One template root for both modes (`template/`):** the canonical core moved `app/` → `template/app/` and framework fragments `frameworks/` → `template/frameworks/`, under a single root folder carrying the templates for web wrappers and `--scaffold` webapp template projects alike — assembled dynamically (generation stamps a fragment over the core; scaffolding copies core + fragment and generates the consuming-product files), with no duplicated core copies. The abandoned pulled-templates repository (`templates-repo`) is gone from docs and code references.
+- **Toolchain homes/caches are the toolchains', never a builder cache:** the builder no longer forces `RUSTUP_HOME`/`CARGO_HOME` into `~/.cache/taurifier/` (`.rustup/` + `.cargo/`) and ignores the system installation, and no longer overrides the npm cache into the Taurifier cache either. It uses the user's own rustup/cargo exactly as rustup resolves it (explicit env, else `~/.rustup` + `~/.cargo`, cargo found on PATH or in `$CARGO_HOME/bin`) and never installs Rust itself (the old auto-install bootstrap is removed — no working toolchain anywhere fails loud with rustup install guidance); npm keeps its own cache. `TAURIFIER_CACHE_DIR` (`~/.cache/taurifier/`) holds only what Taurifier itself produces (node_modules reuse).
+- **`--config` restored to plain Tauri merge semantics:** the 53.2.5 consolidated build-config conflation (builder keys + a `tauri` sub-object in one invented file) is removed — `--config` again means exactly what `tauri build --config` means: a merge config merged over `tauri.conf`. Builder keys use their existing flags or `--options-file`. Consuming apps pass `-p/-a/--bundle-targets` explicitly and `--config <signing-merge.json>` for CI-generated Windows signing.
+- **Lint & formatting cleanup:** resolved all ESLint type/return-type/assertion findings and formatted `src/` and `shared/` cleanly.
+
 ## [53.0.2] - 2026-12-23
 
 ### Changed
@@ -15,8 +29,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - **Dependencies:** chore(deps-dev): bump jest and @types/jest (#5) (automated Dependabot patch release)
-
-## [Unreleased]
 
 ## [53.2.6] - 2026-12-24
 

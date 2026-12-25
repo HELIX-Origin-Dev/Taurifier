@@ -95,7 +95,7 @@ export function parseAdguardRules(
   contents: string[],
   targetUrl: string,
 ): { css: string; networkRules: string[] } {
-  let host = '';
+  let host: string;
   try {
     host = new URL(targetUrl).hostname.toLowerCase();
   } catch {
@@ -127,7 +127,9 @@ export function parseAdguardRules(
       networkRules.push(line);
     }
   }
-  const css = hideSelectors.map((s) => `${s}{display:none!important}`).join('\n');
+  const css = hideSelectors
+    .map((s) => `${s}{display:none!important}`)
+    .join('\n');
   return { css, networkRules };
 }
 
@@ -257,9 +259,10 @@ export async function prepareTauriApp(
   // User-provided --template: the template's own frontend files
   // are used as-is (no framework fragment stamping). Otherwise:
   // Scripted framework control — the builder ships NO complete app
-  // templates. One canonical Rust core (app/src-tauri) serves every
+  // templates. One canonical Rust core (template/app/src-tauri —
+  // the single template root shared with --scaffold) serves every
   // wrap; the frontend scaffold is stamped from
-  // frameworks/<name>/ fragments (default `vanilla`, the Tauri v2
+  // template/frameworks/<name>/ fragments (default `vanilla`, the Tauri v2
   // default). The generated workspace is the user's to redesign.
   if (options.packager.template) {
     log.debug(
@@ -277,16 +280,73 @@ export async function prepareTauriApp(
       !(await fs.pathExists(destAdblock)) &&
       (await fs.readFile(cargoTomlPath, 'utf8')).includes('taurifier-adblock')
     ) {
-      const crateSrc = path.join(__dirname, '..', '..', 'app', 'adblock');
+      const crateSrc = path.join(
+        __dirname,
+        '..',
+        '..',
+        'template',
+        'app',
+        'adblock',
+      );
       await fs.copy(crateSrc, destAdblock, {
         filter: (p: string) =>
           !p.split(path.sep).some((seg) => EXCLUDED_TEMPLATE_DIRS.has(seg)),
       });
       log.debug(`Copied bundled taurifier-adblock crate into workspace.`);
     }
+    // Self-build readiness for the packaging-supported pattern
+    // (warning only — a CLI-driven --template build works without
+    // these, and the devDependency pattern itself is optional: a
+    // self-build may resolve a global Taurifier or stock Tauri
+    // tooling instead). The pattern: package.json carries the
+    // taurifier devDep + a build:app script, scripts/build-app.mjs
+    // invokes the builder with --template pointing at itself, and
+    // .npmrc routes the scope to GitHub Packages (NODE_AUTH_TOKEN
+    // from env).
+    const missing: string[] = [];
+    const tmplPkgPath = path.join(dest, 'package.json');
+    if (!(await fs.pathExists(tmplPkgPath))) {
+      missing.push('package.json');
+    } else {
+      const tmplPkg =
+        parseJson<Record<string, unknown>>(
+          await fs.readFile(tmplPkgPath, 'utf8'),
+        ) ?? {};
+      const tmplDeps = {
+        ...(isRecord(tmplPkg.dependencies) ? tmplPkg.dependencies : {}),
+        ...(isRecord(tmplPkg.devDependencies) ? tmplPkg.devDependencies : {}),
+      };
+      if (!('@helix-origin-dev/taurifier' in tmplDeps)) {
+        missing.push(
+          '@helix-origin-dev/taurifier devDependency in package.json',
+        );
+      }
+      const tmplScripts = isRecord(tmplPkg.scripts) ? tmplPkg.scripts : {};
+      if (!('build:app' in tmplScripts)) {
+        missing.push('"build:app" script in package.json');
+      }
+    }
+    if (!(await fs.pathExists(path.join(dest, 'scripts', 'build-app.mjs')))) {
+      missing.push('scripts/build-app.mjs');
+    }
+    if (!(await fs.pathExists(path.join(dest, '.npmrc')))) {
+      missing.push('.npmrc (GitHub Packages scope registry)');
+    }
+    if (missing.length > 0) {
+      log.warn(
+        `Template lacks parts of the packaging-supported self-build pattern (missing: ${missing.join(', ')}). This build proceeds regardless — the devDependency pattern is optional (a global Taurifier or stock Tauri tooling can build the template itself) — see the templates guide.`,
+      );
+    }
   }
   const framework = options.packager.framework ?? 'vanilla';
-  const fragment = path.join(__dirname, '..', '..', 'frameworks', framework);
+  const fragment = path.join(
+    __dirname,
+    '..',
+    '..',
+    'template',
+    'frameworks',
+    framework,
+  );
   if (!(await fs.pathExists(fragment))) {
     throw new Error(
       `Unsupported framework "${framework}". Supported: vanilla (default), svelte, react, vue.`,
@@ -328,7 +388,7 @@ export async function prepareTauriApp(
     const parsed = parseAdguardRules(contents, options.packager.targetUrl);
     adguardCss = parsed.css;
     options.taurifier.adguardRules = parsed.networkRules;
-    // Proper engine (app/adblock crate): enabling --adguard turns on
+    // Proper engine (template/app/adblock crate): enabling --adguard turns on
     // the bundled EasyList+EasyPrivacy+HELIX supplement base; the
     // raw file contents layer on top as supplemental rules.
     options.taurifier.adguardEnabled = true;
@@ -351,7 +411,9 @@ export async function prepareTauriApp(
       }
       const name = path.basename(src.replace(/[\\/]+$/, ''));
       if (!(await fs.pathExists(path.join(src, 'manifest.json')))) {
-        log.warn(`Browser extension ${src} has no manifest.json; copying anyway.`);
+        log.warn(
+          `Browser extension ${src} has no manifest.json; copying anyway.`,
+        );
       }
       await fs.copy(src, path.join(dest, 'extensions', name), {
         overwrite: true,
@@ -399,7 +461,8 @@ export async function prepareTauriApp(
   const isUserTemplate = Boolean(options.packager.template);
   const confProductName =
     typeof conf.productName === 'string' ? conf.productName : undefined;
-  const confVersion = typeof conf.version === 'string' ? conf.version : undefined;
+  const confVersion =
+    typeof conf.version === 'string' ? conf.version : undefined;
   const confIdentifier =
     typeof conf.identifier === 'string' ? conf.identifier : undefined;
   conf.productName =
@@ -462,9 +525,7 @@ export async function prepareTauriApp(
     );
     if (cap) {
       const perms = new Set(
-        Array.isArray(cap.permissions)
-          ? (cap.permissions as string[])
-          : [],
+        Array.isArray(cap.permissions) ? (cap.permissions as string[]) : [],
       );
       if (options.taurifier.autostart) perms.add('autostart:default');
       if (options.taurifier.protocol?.length) perms.add('deep-link:default');

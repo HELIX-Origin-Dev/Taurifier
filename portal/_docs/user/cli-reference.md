@@ -25,6 +25,7 @@ Usage: `taurifier <targetUrl> [outputDirectory] [options]`. The syntax is unchan
 | `--skip-bundle` | Build only the app binary, no installers (desktop only) |
 | `--install-mode` | NSIS scope: `currentUser` or `perMachine` |
 | `--signing-identity` | macOS code-signing identity |
+| `--config <path>` | Tauri merge config JSON merged over `tauri.conf.json` — same semantics as `tauri build --config` (desktop only; e.g. CI-generated Windows signing). Builder keys never live here; they use their own flags or `--options-file` |
 | `--app-version` | App version (macOS/Windows only): maps to `ProductVersion` on Windows and `CFBundleShortVersionString` on macOS |
 | `--build-version` | Build version (macOS/Windows only): maps to `FileVersion` on Windows and `CFBundleVersion` on macOS |
 | `--global-shortcuts` | JSON file of global keyboard shortcuts |
@@ -34,7 +35,7 @@ Usage: `taurifier <targetUrl> [outputDirectory] [options]`. The syntax is unchan
 | Option | What it does |
 |---|---|
 | `--framework` | Frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The generated app is yours to redesign afterwards |
-| `--template <path>` | User-provided app template directory (containing `src-tauri/` plus your frontend); replaces the bundled Taurifier template and framework scaffold. The builder still stamps options, injects, icon and `tauri.conf.json` into it, and the template must build on Taurifier's runtime methods for Taurifier features — customize/improve them, do not replace them (see the [templates guide](/user/templates/)) |
+| `--template <path>` | Advanced — your own app template directory (containing `src-tauri/` plus your frontend) for proper web apps of your own, not site wraps (use generation for wraps). Replaces the bundled Taurifier template and framework scaffold; the builder still stamps options, injects, icon and `tauri.conf.json` into it, and the template must build on Taurifier's runtime methods for Taurifier features — customize/improve them, do not replace them (see the [templates guide](/user/templates/)) |
 | `--catalogue <app>` (alias `--catalog`) | Build from a catalogue profile (taurifier-catalog): supplies target URL, name, options and remote injects; explicit args override. Programmatic: `buildTaurifierApp({ catalogue: '<app>' })` |
 | `--options-file <path>` | JSON file of option values merged under explicit CLI args |
 

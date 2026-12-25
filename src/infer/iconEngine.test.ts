@@ -1,4 +1,8 @@
-import { decodeIcoBmpFrame, largestIcoPng, matchDefinition } from './iconEngine';
+import {
+  decodeIcoBmpFrame,
+  largestIcoPng,
+  matchDefinition,
+} from './iconEngine';
 
 function pngHeader(w: number, h: number): Buffer {
   const buf = Buffer.alloc(32);
@@ -61,27 +65,43 @@ describe('decodeIcoBmpFrame', () => {
     // Top-left should be blue in RGBA.
     expect([...(decoded?.rgba.subarray(0, 4) ?? [])]).toEqual([0, 0, 255, 255]);
     // Bottom-left should be red in RGBA.
-    expect([...(decoded?.rgba.subarray(8, 12) ?? [])]).toEqual([255, 0, 0, 255]);
+    expect([...(decoded?.rgba.subarray(8, 12) ?? [])]).toEqual([
+      255, 0, 0, 255,
+    ]);
   });
 });
 
 describe('matchDefinition', () => {
   const defs = [
-    { slug: 'lewdzone', domains: ['lewdzone.com'], paths: ['/branding/lewdzone/android-chrome-512x512.png'] },
+    {
+      slug: 'lewdzone',
+      domains: ['lewdzone.com'],
+      paths: ['/branding/lewdzone/android-chrome-512x512.png'],
+    },
     { slug: 'nhentai', domains: ['nhentai.net'], paths: ['/favicon.png'] },
   ];
 
   test('matches by domain suffix', () => {
-    const hit = matchDefinition(defs, 'https://www.lewdzone.com/games', 'www.lewdzone.com');
+    const hit = matchDefinition(
+      defs,
+      'https://www.lewdzone.com/games',
+      'www.lewdzone.com',
+    );
     expect(hit?.slug).toBe('lewdzone');
   });
 
   test('matches by slug substring', () => {
-    const hit = matchDefinition(defs, 'https://nhentai.net/g/123', 'nhentai.net');
+    const hit = matchDefinition(
+      defs,
+      'https://nhentai.net/g/123',
+      'nhentai.net',
+    );
     expect(hit?.slug).toBe('nhentai');
   });
 
   test('returns undefined when nothing matches', () => {
-    expect(matchDefinition(defs, 'https://example.com', 'example.com')).toBeUndefined();
+    expect(
+      matchDefinition(defs, 'https://example.com', 'example.com'),
+    ).toBeUndefined();
   });
 });
