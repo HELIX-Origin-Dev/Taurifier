@@ -1,0 +1,47 @@
+name: Track Taurifier 55.x
+run-name: "Track Taurifier 55.x · ${{ github.event_name }}"
+
+on:
+  push:
+    branches: [v55.x]
+  schedule:
+    # Daily 13:30 UTC check (staggered 30m after the Tauri v3 tracker).
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview issue/comment update without mutating'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: track-taurifier-55
+  cancel-in-progress: true
+
+jobs:
+  update-issue:
+    name: Update Taurifier 55.x tracking issue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Refresh Taurifier 55.x tracking issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRACKER_REPO: ${{ github.repository }}
+          TRACK_BRANCH: v55.x
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/track-taurifier-55.mjs --dry-run
+          else
+            node scripts/track-taurifier-55.mjs
+          fi
