@@ -3,7 +3,6 @@
 pub const DEFAULT_APP_NAME: &str = "APP";
 pub const BUILDER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-pub const CATALOG_COMBINED_URL: &str = "https://taurifier.helix-origin.club/index.json";
 pub const CATALOG_RAW_BASE: &str =
     "https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier-Catalog/main";
 pub const ICONS_RAW_INDEX_URL: &str =
