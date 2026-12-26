@@ -73,11 +73,11 @@ describe('fields', () => {
     expect(options.packager.name).toEqual('my beautiful app');
   });
 
-  test('name has spaces stripped in linux', async () => {
+  test('name preserves spaces in linux while trimming', async () => {
     options.packager.name = 'my beautiful app ';
     options.packager.platform = 'linux';
     await processOptions(options);
 
-    expect(options.packager.name).toEqual('mybeautifulapp');
+    expect(options.packager.name).toEqual('my beautiful app');
   });
 });

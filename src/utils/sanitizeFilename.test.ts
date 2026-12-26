@@ -25,9 +25,9 @@ describe('replacing reserved characters', () => {
 });
 
 describe('when the platform is linux', () => {
-  test('it should return a name without spaces', () => {
-    const param = 'some name';
-    const expectedResult = 'somename';
+  test('it should preserve spaces while trimming and stripping bidi marks', () => {
+    const param = 'some\u200e name ';
+    const expectedResult = 'some name';
     const result = sanitizeFilename('linux', param);
     expect(result).toBe(expectedResult);
   });

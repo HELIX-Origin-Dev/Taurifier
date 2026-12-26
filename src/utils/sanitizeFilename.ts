@@ -9,9 +9,10 @@ export function sanitizeFilename(
 ): string {
   let result: string = sanitize(filenameToSanitize);
 
-  // spaces will cause problems with Ubuntu when pinned to the dock
+  // Tauri v2 derives binary and desktop-entry stems separately; keep spaces in
+  // the display name on Linux and only strip invisible bidi control characters.
   if (platform === 'linux') {
-    result = result.replace(/[\s\u200e\u200f]/g, '');
+    result = result.replace(/[\u200e\u200f]/g, '').trim();
   }
 
   if (!result || result === '') {
