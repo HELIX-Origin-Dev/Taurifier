@@ -17,19 +17,17 @@ use taurifier_builder::options::{parse_raw_options, resolve_app_options};
 
 fn print_usage() {
     println!(
-        "taurifier {} (native Rust builder)\n\
+        "taurifier {} (native Rust CLI for Taurifier 55.x)\n\
 Usage:\n\
-  taurifier --version\n\
-  taurifier --info\n\
-  taurifier --normalize <url>\n\
-  taurifier --sanitize <name> [platform]\n\
-  taurifier --scaffold <out> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--crate <id>]... [--inject <file>]... [--adguard <file>]... [--param KEY=VALUE]... [--config <file>] [--targets <csv>]\n\
-  taurifier --resolve <options...>\n\
-  taurifier --build <dir> [--targets <csv>] [--debug] [--dry-run]\n\
+  taurifier wrap <url> [--out <dir>] [--name <name>] [--template <path-or-url>] [--catalogue <id>] [--feature <id>]... [--crate <id>]... [--inject <file>]... [--adguard <file>]... [--param KEY=VALUE]... [--config <file>] [--targets <csv>]\n\
+  taurifier resolve <options...>\n\
+  taurifier normalize <url>\n\
+  taurifier sanitize <name> [platform]\n\
+  taurifier crates [list]\n\
+  taurifier catalogue [list]\n\
   taurifier <tauri-subcommand> [args...]   (verbatim pass-through to `cargo tauri`)\n\
   taurifier tauri <args...>                (explicit pass-through to `cargo tauri`)\n\
-  taurifier <targetUrl> [outputDirectory] [options...]\n\
-  taurifier \"<Name>\" <targetUrl> [outputDirectory] [options...]",
+  taurifier --version | --info | --help",
         BUILDER_VERSION
     );
 }
@@ -49,64 +47,47 @@ fn is_url_like(value: &str) -> bool {
         || (!value.contains(char::is_whitespace) && value.contains('.'))
 }
 
-/// Translates the classic positional invocations to `--scaffold` args:
-/// `<targetUrl> [outputDirectory] [flags...]` and name-first
-/// `"<Name>" <targetUrl> [outputDirectory] [flags...]`. Leading
-/// non-flag tokens are the positionals; the rest pass through with
-/// the common short flags expanded (`-n`/`-p`/`-a`).
-fn positional_scaffold_args(args: &[String]) -> Result<Vec<String>, String> {
-    let mut positionals: Vec<String> = Vec::new();
-    let mut idx = 0;
-    while idx < args.len() && !args[idx].starts_with('-') {
-        positionals.push(args[idx].clone());
-        idx += 1;
-    }
-    if positionals.is_empty() {
-        return Err("Missing targetUrl positional.".to_string());
-    }
-    let (name, url, out_positional) = if !is_url_like(&positionals[0]) {
-        (
-            Some(positionals[0].clone()),
-            positionals
-                .get(1)
-                .cloned()
-                .ok_or_else(|| "ERROR: Taurifier must be called with a targetUrl.".to_string())?,
-            positionals.get(2).cloned(),
-        )
-    } else {
-        (None, positionals[0].clone(), positionals.get(1).cloned())
-    };
-
-    let mut rest: Vec<String> = Vec::new();
+/// Translates `wrap <url> [options...]` into normalized wrap arguments.
+fn wrap_args_from_cli(args: &[String]) -> Result<(PathBuf, Vec<String>), String> {
+    let url = args
+        .first()
+        .filter(|a| !a.starts_with('-'))
+        .ok_or_else(|| "Missing <url> after `wrap`.".to_string())?;
+    let mut out_dir: Option<PathBuf> = None;
+    let mut name_hint: Option<String> = None;
+    let mut rest: Vec<String> = vec!["--url".to_string(), url.clone()];
+    let mut idx = 1;
     while idx < args.len() {
-        rest.push(match args[idx].as_str() {
-            "-n" => "--name".to_string(),
-            "-p" => "--platform".to_string(),
-            "-a" => "--arch".to_string(),
-            other => other.to_string(),
-        });
+        let flag = args[idx].as_str();
+        match flag {
+            "--out" | "-o" => {
+                out_dir = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?));
+            }
+            "--name" | "-n" => {
+                let value = parse_flag_value(args, &mut idx, flag)?;
+                name_hint = Some(value.clone());
+                rest.push("--name".to_string());
+                rest.push(value);
+            }
+            other => rest.push(other.to_string()),
+        }
         idx += 1;
     }
-
-    let out = match out_positional {
-        Some(out) => out,
+    let resolved_out = match out_dir {
+        Some(path) => path,
         None => {
-            let candidate = name.clone().unwrap_or_else(|| {
+            let candidate = name_hint.unwrap_or_else(|| {
                 url.trim_start_matches("https://")
                     .trim_start_matches("http://")
-                    .split('/').next().unwrap_or("app").to_string()
+                    .split('/')
+                    .next()
+                    .unwrap_or("app")
+                    .to_string()
             });
-            sanitize_filename(None, &candidate).0
+            PathBuf::from(sanitize_filename(None, &candidate).0)
         }
     };
-
-    let mut synthetic = vec!["--scaffold".to_string(), out, "--url".to_string(), url];
-    if let Some(name) = name {
-        synthetic.push("--name".to_string());
-        synthetic.push(name);
-    }
-    synthetic.extend(rest);
-    Ok(synthetic)
+    Ok((resolved_out, rest))
 }
 
 /// Default template resolution: `template/app` relative to the cwd
@@ -132,79 +113,44 @@ fn resolve_default_template_path(requested: &PathBuf) -> PathBuf {
     requested.clone()
 }
 
-fn run_scaffold(args: &[String]) -> Result<(), String> {
-    let mut out_dir: Option<PathBuf> = None;
+fn run_wrap(args: &[String]) -> Result<(), String> {
+    let (out, raw_args) = wrap_args_from_cli(args)?;
     let mut template_path = PathBuf::from("template/app");
     let mut template_explicit = false;
     let mut features: Vec<String> = Vec::new();
     let mut crates: Vec<String> = Vec::new();
     let mut params: BTreeMap<String, String> = BTreeMap::new();
     let mut forward_args: Vec<String> = Vec::new();
-    let mut positionals: Vec<String> = Vec::new();
-    let mut collecting_positionals = false;
 
     let mut idx = 0;
-    while idx < args.len() {
-        let flag = args[idx].as_str();
+    while idx < raw_args.len() {
+        let flag = raw_args[idx].as_str();
         match flag {
-            "--scaffold" => {
-                out_dir = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?));
-                collecting_positionals = true;
-            }
             "--template" => {
-                let value = parse_flag_value(args, &mut idx, flag)?;
+                let value = parse_flag_value(&raw_args, &mut idx, flag)?;
                 template_path = PathBuf::from(&value);
                 template_explicit = true;
                 forward_args.push("--template".to_string());
                 forward_args.push(value);
             }
-            "--feature" => features.push(parse_flag_value(args, &mut idx, flag)?),
-            "--crate" => crates.push(parse_flag_value(args, &mut idx, flag)?),
+            "--feature" => features.push(parse_flag_value(&raw_args, &mut idx, flag)?),
+            "--crate" => crates.push(parse_flag_value(&raw_args, &mut idx, flag)?),
             "--param" => {
-                let raw = parse_flag_value(args, &mut idx, flag)?;
+                let raw = parse_flag_value(&raw_args, &mut idx, flag)?;
                 let (k, v) = raw
                     .split_once('=')
                     .ok_or_else(|| format!("--param expects KEY=VALUE, got \"{raw}\""))?;
                 params.insert(k.to_string(), v.to_string());
             }
-            other => {
-                if collecting_positionals && !other.starts_with('-') {
-                    positionals.push(other.to_string());
-                } else {
-                    collecting_positionals = false;
-                    forward_args.push(other.to_string());
-                }
-            }
+            other => forward_args.push(other.to_string()),
         }
         idx += 1;
-    }
-
-    // `--scaffold <path> ["<Name>" ["<URL>"]]` positional form (53.x compat).
-    if !positionals.is_empty() {
-        let (name, url) = if !is_url_like(&positionals[0]) {
-            (Some(positionals[0].clone()), positionals.get(1).cloned())
-        } else {
-            (None, Some(positionals[0].clone()))
-        };
-        if let Some(url) = url {
-            if !forward_args.iter().any(|a| a == "--url") {
-                forward_args.push("--url".to_string());
-                forward_args.push(url);
-            }
-        }
-        if let Some(name) = name {
-            if !forward_args.iter().any(|a| a == "--name") {
-                forward_args.push("--name".to_string());
-                forward_args.push(name);
-            }
-        }
     }
 
     if !template_explicit {
         template_path = resolve_default_template_path(&template_path);
     }
 
-    let out = out_dir.ok_or_else(|| "Missing <out> after --scaffold.".to_string())?;
     let raw = parse_raw_options(&forward_args)?;
     let (app, warnings) = resolve_app_options(raw)?;
     for msg in warnings {
@@ -232,7 +178,7 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
         println!("Applied feature \"{feature_id}\"");
     }
 
-    println!("Scaffolded Taurifier project at {}", out.display());
+    println!("Wrapped Taurifier project at {}", out.display());
     Ok(())
 }
 
@@ -298,10 +244,10 @@ fn run(args: &[String]) -> Result<(), String> {
             println!(r#"{{"platform":"{platform}","arch":"{arch}"}}"#);
             Ok(())
         }
-        Some("--normalize") => {
+        Some("normalize") | Some("--normalize") => {
             let raw = args
                 .get(1)
-                .ok_or_else(|| "Missing <url> argument after --normalize.".to_string())?;
+                .ok_or_else(|| "Missing <url> argument after normalize.".to_string())?;
             let (normalized, warning) = normalize_url(raw)?;
             if let Some(msg) = warning {
                 eprintln!("WARN: {msg}");
@@ -309,10 +255,10 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{normalized}");
             Ok(())
         }
-        Some("--sanitize") => {
+        Some("sanitize") | Some("--sanitize") => {
             let raw = args
                 .get(1)
-                .ok_or_else(|| "Missing <name> argument after --sanitize.".to_string())?;
+                .ok_or_else(|| "Missing <name> argument after sanitize.".to_string())?;
             let platform = args.get(2).map(String::as_str);
             let (name, warning) = sanitize_filename(platform, raw);
             if let Some(msg) = warning {
@@ -321,8 +267,12 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{name}");
             Ok(())
         }
-        Some("--scaffold") => run_scaffold(args),
-        Some("--resolve") => {
+        Some("wrap") => run_wrap(&args[1..]),
+        Some("--scaffold") => Err(
+            "`--scaffold` was removed in Taurifier 55.x. Use `taurifier wrap <url> [--out <dir>]` instead."
+                .to_string(),
+        ),
+        Some("resolve") | Some("--resolve") => {
             let raw = parse_raw_options(&args[1..])?;
             let (app, warnings) = resolve_app_options(raw)?;
             for msg in warnings {
@@ -333,12 +283,20 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{json}");
             Ok(())
         }
+        Some("crates") => {
+            println!("Companion crates registry: https://github.com/HELIX-Origin-Dev/Taurifier-Crates");
+            Ok(())
+        }
+        Some("catalogue") => {
+            println!("Catalogue profiles registry: https://github.com/HELIX-Origin-Dev/Taurifier-Catalog");
+            Ok(())
+        }
         Some("--build") => run_build(args),
         Some("tauri") => run_tauri_passthrough(&args[1..]),
         Some(cmd) if is_tauri_subcommand(cmd) => run_tauri_passthrough(args),
-        Some(other) if !other.starts_with('-') => run_scaffold(&positional_scaffold_args(args)?),
+        Some(other) if is_url_like(other) => run_wrap(args),
         Some(other) => Err(format!(
-            "Unknown flag \"{other}\". Run with --help for usage."
+            "Unknown command \"{other}\". Run `taurifier --help` for usage."
         )),
     }
 }
@@ -360,37 +318,24 @@ mod tests {
     }
 
     #[test]
-    fn url_first_positional_maps_to_scaffold() {
-        let synthetic = positional_scaffold_args(&owned(&["https://example.com", "my-app"]))
-            .expect("url-first form parses");
-        assert_eq!(
-            synthetic,
-            owned(&["--scaffold", "my-app", "--url", "https://example.com"])
-        );
-    }
+    fn wrap_derives_out_dir_from_url_or_name() {
+        let (out, args) =
+            wrap_args_from_cli(&owned(&["https://example.com"])).expect("url wraps cleanly");
+        assert_eq!(out, PathBuf::from("example.com"));
+        assert_eq!(args, owned(&["--url", "https://example.com"]));
 
-    #[test]
-    fn name_first_positional_maps_to_scaffold() {
-        let synthetic = positional_scaffold_args(&owned(&[
-            "My App",
+        let (named_out, named_args) = wrap_args_from_cli(&owned(&[
             "https://example.com",
-            "out-dir",
-            "-n",
-            "Other",
+            "--name",
+            "My App",
+            "--out",
+            "dist-app",
         ]))
-        .expect("name-first form parses");
+        .expect("named wrap parses");
+        assert_eq!(named_out, PathBuf::from("dist-app"));
         assert_eq!(
-            synthetic,
-            owned(&[
-                "--scaffold",
-                "out-dir",
-                "--url",
-                "https://example.com",
-                "--name",
-                "My App",
-                "--name",
-                "Other",
-            ])
+            named_args,
+            owned(&["--url", "https://example.com", "--name", "My App"])
         );
     }
 
@@ -403,7 +348,12 @@ mod tests {
     }
 
     #[test]
-    fn name_without_url_is_rejected() {
-        assert!(positional_scaffold_args(&owned(&["My App"])).is_err());
+    fn scaffold_flag_is_removed_in_55() {
+        assert!(run(&owned(&["--scaffold", "out"])).is_err());
+    }
+
+    #[test]
+    fn wrap_requires_url_positional() {
+        assert!(wrap_args_from_cli(&owned(&["--name", "My App"])).is_err());
     }
 }
