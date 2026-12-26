@@ -76,14 +76,23 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
         eprintln!("WARN: {msg}");
     }
 
-    let applied = prepare_project(&PrepareRequest {
+    let report = prepare_project(&PrepareRequest {
         template_path: &template_path,
         out_dir: &out,
         options: &app,
         features: &features,
         feature_params: &params,
+        resolve_icon: true,
     })?;
-    for feature_id in applied {
+    if let Some(icon) = report.materialized_icon {
+        println!(
+            "Materialized icon master {} ({}x{})",
+            icon.master_path.display(),
+            icon.width,
+            icon.height
+        );
+    }
+    for feature_id in report.applied_features {
         println!("Applied feature \"{feature_id}\"");
     }
 

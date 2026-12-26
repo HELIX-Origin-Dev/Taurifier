@@ -1,6 +1,6 @@
 //! Unified project preparation pipeline: stages template, stamps
-//! `tauri.conf.json`, `taurifier-options.json`, `--inject`, `--adguard`, and
-//! online `--feature` overlays.
+//! `tauri.conf.json`, `taurifier-options.json`, `--inject`, `--adguard`,
+//! optional icon master resolution, and online `--feature` overlays.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::catalog::{fetch_and_apply_feature_overlays, fetch_feature};
-use crate::options::AppOptions;
+use crate::icon::{resolve_and_write_icon_master, MaterializedIcon};
+use crate::options::{AppOptions, StringOrList};
 
 use super::prepare::{
     apply_bundle_targets, copy_dir_recursive, deep_merge_json, derive_identifier,
@@ -23,10 +24,25 @@ pub struct PrepareRequest<'a> {
     pub options: &'a AppOptions,
     pub features: &'a [String],
     pub feature_params: &'a BTreeMap<String, String>,
+    pub resolve_icon: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrepareReport {
+    pub applied_features: Vec<String>,
+    pub materialized_icon: Option<MaterializedIcon>,
+}
+
+fn first_explicit_icon(options: &AppOptions) -> Option<&str> {
+    match options.packager.icon.as_ref() {
+        Some(StringOrList::Single(s)) => Some(s.as_str()),
+        Some(StringOrList::List(list)) => list.first().map(String::as_str),
+        None => None,
+    }
 }
 
 /// Copies the template and stamps all Taurifier `54.x` configuration files.
-pub fn prepare_project(req: &PrepareRequest<'_>) -> Result<Vec<String>, String> {
+pub fn prepare_project(req: &PrepareRequest<'_>) -> Result<PrepareReport, String> {
     if !req.template_path.is_dir() {
         return Err(format!(
             "Template not found: {}",
@@ -97,14 +113,27 @@ pub fn prepare_project(req: &PrepareRequest<'_>) -> Result<Vec<String>, String> 
         stamp_adguard_files(&paths, &req.options.packager.target_url, req.out_dir)?;
     }
 
-    let mut applied = Vec::new();
+    let materialized_icon = if req.resolve_icon {
+        Some(resolve_and_write_icon_master(
+            first_explicit_icon(req.options),
+            &req.options.packager.target_url,
+            req.out_dir,
+        )?)
+    } else {
+        None
+    };
+
+    let mut applied_features = Vec::new();
     for feature_id in req.features {
         let manifest = fetch_feature(feature_id)?;
         fetch_and_apply_feature_overlays(&manifest, req.out_dir, req.feature_params)?;
-        applied.push(feature_id.clone());
+        applied_features.push(feature_id.clone());
     }
 
-    Ok(applied)
+    Ok(PrepareReport {
+        applied_features,
+        materialized_icon,
+    })
 }
 
 #[cfg(test)]
@@ -135,16 +164,18 @@ mod tests {
         };
         let (app, _) = resolve_app_options(raw).expect("resolve");
         let params = BTreeMap::new();
-        let applied = prepare_project(&PrepareRequest {
+        let report = prepare_project(&PrepareRequest {
             template_path: &tpl,
             out_dir: &out,
             options: &app,
             features: &[],
             feature_params: &params,
+            resolve_icon: false,
         })
         .expect("prepare");
 
-        assert!(applied.is_empty());
+        assert!(report.applied_features.is_empty());
+        assert!(report.materialized_icon.is_none());
         assert!(out.join("src-tauri/tauri.conf.json").is_file());
         let runtime_opts =
             fs::read_to_string(out.join("src-tauri/taurifier-options.json")).expect("read opts");

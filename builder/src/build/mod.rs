@@ -10,7 +10,7 @@ pub use execute::{
     is_tauri_project_dir, plan_tauri_build_command, resolve_tauri_command, run_tauri_build,
     BuildInvocationOptions, PlannedCommand,
 };
-pub use pipeline::{prepare_project, PrepareRequest};
+pub use pipeline::{prepare_project, PrepareReport, PrepareRequest};
 pub use prepare::{
     apply_bundle_targets, copy_dir_recursive, deep_merge_json, derive_identifier,
     normalize_app_name, parse_adguard_rules, rust_raw_string_literal, slugify_binary_name,

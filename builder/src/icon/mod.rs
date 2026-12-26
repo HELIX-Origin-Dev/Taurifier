@@ -5,6 +5,7 @@ pub mod decode;
 pub mod engine;
 pub mod fetch;
 pub mod model;
+pub mod pipeline;
 
 pub use convert::{convert_raster_to_png, convert_svg_to_png};
 pub use decode::{
@@ -17,3 +18,7 @@ pub use engine::{
 };
 pub use fetch::{resolve_live_icon, validate_icon_candidate, IconFormat, ResolvedIcon};
 pub use model::{IconDefinition, IconEngineConfig, IconStatus, IconsIndex};
+pub use pipeline::{
+    plan_tauri_icon_command, resolve_and_write_icon_master, run_tauri_icon, IconSource,
+    MaterializedIcon,
+};
