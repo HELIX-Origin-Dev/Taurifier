@@ -183,7 +183,12 @@ jobs:
   package:
     name: Assemble wrapper package and attach release assets
     needs: [publish, build-linux, build-macos, build-windows]
+    # Run even if one platform/arch leg was cancelled for runner capacity so
+    # every binary that did build still attaches to the GitHub Release.
+    if: always() && needs.publish.result == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      all_present: ${{ steps.pack.outputs.all_present }}
     permissions:
       contents: write
     steps:
@@ -196,39 +201,63 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: lts/*
-      - name: Download Rust binary artifacts
+      - name: Download available Rust binary artifacts
         uses: actions/download-artifact@v8
         with:
           pattern: taurifier-*
           path: artifacts
-      - name: Assemble Node wrapper package
-        run: bash scripts/release/assemble-wrapper.sh artifacts
-      - name: Pack wrapper tarball and checksums, attach to release
+      - name: Attach available binaries and pack wrapper when complete
+        id: pack
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          (cd node-wrapper && npm pack)
-          mv node-wrapper/*.tgz taurifier.tgz
-          ASSETS=(taurifier.tgz)
-          for d in artifacts/taurifier-*/; do
-            for f in "$d"taurifier-*; do
-              case "$f" in *.sha256) continue ;; esac
-              cp "$f" "./$(basename "$f")"
-              ASSETS+=("./$(basename "$f")")
-            done
+          EXPECTED=(
+            taurifier-linux-x64
+            taurifier-linux-arm64
+            taurifier-darwin-x64
+            taurifier-darwin-arm64
+            taurifier-win32-x64.exe
+            taurifier-win32-arm64.exe
+          )
+          ASSETS=()
+          MISSING=()
+          for bin in "${EXPECTED[@]}"; do
+            found="$(find artifacts -type f -name "$bin" | head -n 1 || true)"
+            if [ -n "$found" ]; then
+              cp "$found" "./$bin"
+              ASSETS+=("./$bin")
+            else
+              MISSING+=("$bin")
+            fi
           done
-          sha256sum taurifier.tgz taurifier-linux-x64 taurifier-linux-arm64 taurifier-darwin-x64 taurifier-darwin-arm64 taurifier-win32-x64.exe taurifier-win32-arm64.exe > SHA256SUMS.txt
-          ls -la taurifier.tgz SHA256SUMS.txt taurifier-linux-* taurifier-darwin-* taurifier-win32-*
+          if [ "${#MISSING[@]}" -eq 0 ]; then
+            bash scripts/release/assemble-wrapper.sh artifacts
+            (cd node-wrapper && npm pack)
+            mv node-wrapper/*.tgz taurifier.tgz
+            ASSETS+=("./taurifier.tgz")
+            echo "all_present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "WARNING: missing binary artifact(s): ${MISSING[*]} — attaching available assets only; skipping npm publish."
+            echo "all_present=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "No binary artifacts available to attach."
+            exit 1
+          fi
+          SUM_FILES=()
+          for a in "${ASSETS[@]}"; do SUM_FILES+=("${a#./}"); done
+          sha256sum "${SUM_FILES[@]}" > SHA256SUMS.txt
+          ls -la "${SUM_FILES[@]}" SHA256SUMS.txt
           gh release upload "$TAG" "${ASSETS[@]}" SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
 
   publish-npm:
     name: Publish wrapper to GitHub Packages
     needs: [package]
-    # Stable tags only: *-rc.N proof tags attach assets to the
-    # pre-release but must never publish the stable package version.
-    if: github.event_name == 'push' && !contains(github.ref_name, '-')
+    # Stable tags only and only when all 6 binaries are present (never publish
+    # an incomplete wrapper tarball to GitHub Packages).
+    if: always() && github.event_name == 'push' && !contains(github.ref_name, '-') && needs.package.outputs.all_present == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
