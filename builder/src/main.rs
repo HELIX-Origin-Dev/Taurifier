@@ -1,9 +1,20 @@
 //! Thin CLI entry point for the native Taurifier 54.x Rust builder.
 #![deny(warnings)]
 
+use std::collections::BTreeMap;
 use std::env;
+use std::fs;
+use std::path::PathBuf;
 use std::process;
 
+use serde_json::Value;
+use taurifier_builder::build::{
+    apply_bundle_targets, copy_dir_recursive, deep_merge_json, derive_identifier,
+    stamp_generic_installer_defaults,
+};
+use taurifier_builder::catalog::{
+    fetch_and_apply_feature_overlays, fetch_feature, fetch_profile,
+};
 use taurifier_builder::constants::BUILDER_VERSION;
 use taurifier_builder::infer::{infer_arch, infer_platform};
 use taurifier_builder::options::normalize_url::normalize_url;
@@ -11,14 +22,127 @@ use taurifier_builder::options::sanitize_filename::sanitize_filename;
 
 fn print_usage() {
     println!(
-        "taurifier {} (native Rust builder, phase 1+2 foundation)\n\
+        "taurifier {} (native Rust builder)\n\
 Usage:\n\
   taurifier --version\n\
   taurifier --platform-info\n\
   taurifier --normalize-url <url>\n\
-  taurifier --sanitize-name <name> [platform]",
+  taurifier --sanitize-name <name> [platform]\n\
+  taurifier --scaffold <out-dir> [--template <path-or-url>] [--name <name>] [--target-url <url>] [--catalogue <id>] [--feature <id>]... [--param KEY=VALUE]... [--config <tauri-merge.json>] [--targets <csv>]",
         BUILDER_VERSION
     );
+}
+
+fn parse_flag_value(args: &[String], idx: &mut usize, flag: &str) -> Result<String, String> {
+    *idx += 1;
+    args.get(*idx)
+        .cloned()
+        .ok_or_else(|| format!("Missing value after {flag}."))
+}
+
+fn run_scaffold(args: &[String]) -> Result<(), String> {
+    let mut out_dir: Option<PathBuf> = None;
+    let mut template_path = PathBuf::from("template/app");
+    let mut name: Option<String> = None;
+    let mut target_url: Option<String> = None;
+    let mut catalogue_id: Option<String> = None;
+    let mut features: Vec<String> = Vec::new();
+    let mut params: BTreeMap<String, String> = BTreeMap::new();
+    let mut config_path: Option<PathBuf> = None;
+    let mut bundle_targets: Option<String> = None;
+
+    let mut idx = 0;
+    while idx < args.len() {
+        let flag = args[idx].as_str();
+        match flag {
+            "--scaffold" => out_dir = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
+            "--template" => template_path = PathBuf::from(parse_flag_value(args, &mut idx, flag)?),
+            "--name" => name = Some(parse_flag_value(args, &mut idx, flag)?),
+            "--target-url" => target_url = Some(parse_flag_value(args, &mut idx, flag)?),
+            "--catalogue" | "--catalog" => catalogue_id = Some(parse_flag_value(args, &mut idx, flag)?),
+            "--feature" => features.push(parse_flag_value(args, &mut idx, flag)?),
+            "--config" => config_path = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
+            "--targets" => bundle_targets = Some(parse_flag_value(args, &mut idx, flag)?),
+            "--param" => {
+                let raw = parse_flag_value(args, &mut idx, flag)?;
+                let (k, v) = raw
+                    .split_once('=')
+                    .ok_or_else(|| format!("--param expects KEY=VALUE, got \"{raw}\""))?;
+                params.insert(k.to_string(), v.to_string());
+            }
+            other => return Err(format!("Unknown scaffold flag \"{other}\".")),
+        }
+        idx += 1;
+    }
+
+    let out = out_dir.ok_or_else(|| "Missing <out-dir> after --scaffold.".to_string())?;
+    if !template_path.is_dir() {
+        return Err(format!("Template not found: {}", template_path.display()));
+    }
+
+    // Online catalogue store lookup by profile name.
+    if let Some(id) = catalogue_id.as_deref() {
+        let profile = fetch_profile(id)?;
+        if name.is_none() {
+            name = profile.name;
+        }
+        if target_url.is_none() {
+            target_url = profile.target_url.or(profile.url);
+        }
+    }
+
+    copy_dir_recursive(&template_path, &out)?;
+
+    let conf_path = out.join("src-tauri/tauri.conf.json");
+    let raw_conf = fs::read_to_string(&conf_path)
+        .map_err(|err| format!("Failed reading {}: {err}", conf_path.display()))?;
+    let mut tauri_conf: Value = serde_json::from_str(&raw_conf)
+        .map_err(|err| format!("Failed parsing {}: {err}", conf_path.display()))?;
+
+    if let Some(app_name) = name.as_deref() {
+        if let Some(obj) = tauri_conf.as_object_mut() {
+            obj.insert("productName".to_string(), Value::String(app_name.to_string()));
+        }
+    }
+    if let Some(raw_url) = target_url.as_deref() {
+        let (normalized, warn) = normalize_url(raw_url)?;
+        if let Some(msg) = warn {
+            eprintln!("WARN: {msg}");
+        }
+        let id = derive_identifier(None, name.as_deref(), &normalized);
+        if let Some(obj) = tauri_conf.as_object_mut() {
+            obj.insert("identifier".to_string(), Value::String(id));
+        }
+    }
+
+    stamp_generic_installer_defaults(&mut tauri_conf);
+
+    if let Some(cfg_file) = config_path.as_deref() {
+        let cfg_text = fs::read_to_string(cfg_file)
+            .map_err(|err| format!("Failed reading --config {}: {err}", cfg_file.display()))?;
+        let merge_val: Value = serde_json::from_str(&cfg_text)
+            .map_err(|err| format!("Failed parsing --config {}: {err}", cfg_file.display()))?;
+        deep_merge_json(&mut tauri_conf, &merge_val);
+    }
+
+    if let Some(targets) = bundle_targets.as_deref() {
+        apply_bundle_targets(&mut tauri_conf, targets);
+    }
+
+    let formatted = serde_json::to_string_pretty(&tauri_conf)
+        .map_err(|err| format!("Failed serializing tauri.conf.json: {err}"))?;
+    fs::write(&conf_path, formatted)
+        .map_err(|err| format!("Failed writing {}: {err}", conf_path.display()))?;
+
+    // Online catalogue store lookup for opt-in feature packs by name.
+    for feature_id in &features {
+        let manifest = fetch_feature(feature_id)?;
+        let written = fetch_and_apply_feature_overlays(&manifest, &out, &params)?;
+        println!("Applied feature \"{feature_id}\": {}", written.join(", "));
+    }
+
+    println!("Scaffolded Taurifier project at {}", out.display());
+    Ok(())
 }
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -60,6 +184,7 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{name}");
             Ok(())
         }
+        Some("--scaffold") => run_scaffold(args),
         Some(other) => Err(format!(
             "Unknown flag \"{other}\". Run with --help for usage."
         )),

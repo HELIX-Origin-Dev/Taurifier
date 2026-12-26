@@ -1,0 +1,15 @@
+//! Icon discovery engine matching `Taurifier-Icons` `index.json` format v2.
+
+pub mod decode;
+pub mod engine;
+pub mod model;
+
+pub use decode::{
+    decode_ico_bmp_frame, detect_convertible_raster, is_parked_body, is_parked_host, is_svg,
+    largest_ico_png, png_dims, registrable_domain, RgbaFrame,
+};
+pub use engine::{
+    build_candidate_urls, fetch_icons_index, is_allowed_final_host, load_icons_index_from_file,
+    match_definition,
+};
+pub use model::{IconDefinition, IconEngineConfig, IconStatus, IconsIndex};
