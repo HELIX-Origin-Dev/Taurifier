@@ -1,0 +1,62 @@
+# Dedicated Windows native binary build workflow for Taurifier 54.x.
+# Invoked only from main/tag release orchestration or manual dispatch —
+# never produces releases from side branches.
+
+name: Build Windows
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or tag to build"
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build Windows binary
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            arch: x64
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build release binary
+        run: cargo build --manifest-path builder/Cargo.toml --release --target ${{ matrix.target }}
+      - name: Package artifact and checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $out = "dist/taurifier-win32-${{ matrix.arch }}.exe"
+          Copy-Item "builder/target/${{ matrix.target }}/release/taurifier.exe" $out -Force
+          $hash = (Get-FileHash -Algorithm SHA256 $out).Hash.ToLowerInvariant()
+          "$hash  taurifier-win32-${{ matrix.arch }}.exe" | Set-Content -Encoding ascii "$out.sha256"
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: taurifier-win32-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error

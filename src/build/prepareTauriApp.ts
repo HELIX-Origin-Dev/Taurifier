@@ -56,6 +56,16 @@ export function rustRawStringLiteral(content: string): string {
   return `r${marks}"${content}"${marks}`;
 }
 
+/** Serialize CSS text safely for embedding inside a JS template literal
+ *  (escapes line separators and angle brackets to satisfy static analysis). */
+function safeStyleLiteral(css: string): string {
+  return JSON.stringify(css)
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
+}
+
 /**
  * Concatenate --inject files into one initialization script: JS verbatim,
  * CSS wrapped in a style-element injection (mirrors the old template).
@@ -75,7 +85,7 @@ export function buildInjectScript(srcs: string[] | undefined): string {
       parts.push(content);
     } else if (ext === '.css') {
       parts.push(
-        `(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(content)};(document.head||document.documentElement).appendChild(s);})();`,
+        `(()=>{const s=document.createElement('style');s.textContent=${safeStyleLiteral(content)};(document.head||document.documentElement).appendChild(s);})();`,
       );
     } else {
       log.warn('Skipping unsupported injection file', src);
@@ -433,7 +443,7 @@ export async function prepareTauriApp(
   const injectParts = [buildInjectScript(options.taurifier.inject)];
   if (adguardCss) {
     injectParts.push(
-      `(()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(adguardCss)};(document.head||document.documentElement).appendChild(s);})();`,
+      `(()=>{const s=document.createElement('style');s.textContent=${safeStyleLiteral(adguardCss)};(document.head||document.documentElement).appendChild(s);})();`,
     );
   }
   const inject = injectParts.filter(Boolean).join('\n;\n');

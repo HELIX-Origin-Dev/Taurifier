@@ -1,0 +1,22 @@
+[package]
+name = "taurifier-builder"
+version = "54.0.0-alpha.1"
+edition = "2021"
+license = "MIT"
+description = "Native Rust builder core and CLI for Taurifier 54.x"
+
+[[bin]]
+name = "taurifier"
+path = "src/main.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "ico"] }
+resvg = "0.45"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+ureq = "2"
+url = "2"
+
+[profile.dev]
+debug = 0
