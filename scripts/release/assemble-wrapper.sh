@@ -33,14 +33,29 @@ cp -r template/app "$WRAPPER/template/app"
 rm -rf "$WRAPPER/template/app/src-tauri/target" "$WRAPPER/template/app/src-tauri/gen" \
        "$WRAPPER/template/app/adblock/target"
 
-if [ -f README.md ]; then
-  cp README.md "$WRAPPER/README.md"
-fi
-
 if [ -f VERSION ]; then
   PKG_VER="$(tr -d '[:space:]' < VERSION)"
   node -e "const fs=require('fs'),p='$WRAPPER/package.json',d=JSON.parse(fs.readFileSync(p,'utf8'));d.version=process.argv[1];fs.writeFileSync(p,JSON.stringify(d,null,2)+'\n');" "$PKG_VER"
   echo "Stamped $WRAPPER/package.json version to $PKG_VER"
+  if [ -f CHANGELOG.md ] && [ -f "$WRAPPER/README.md" ]; then
+    node -e "
+      const fs = require('fs');
+      const ver = process.argv[1];
+      const cl = fs.readFileSync('CHANGELOG.md', 'utf8');
+      const escaped = ver.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('## \\\\[' + escaped + '\\\\][^\\n]*\\n([\\s\\S]*?)(?=\\n## \\\\[|$)');
+      const m = cl.match(re);
+      const readmePath = '$WRAPPER/README.md';
+      let readme = fs.readFileSync(readmePath, 'utf8');
+      const marker = '## Release Notes';
+      const idx = readme.indexOf(marker);
+      if (idx !== -1 && m) {
+        const body = '## Release Notes (' + ver + ')\n\n' + m[1].trim() + '\n';
+        fs.writeFileSync(readmePath, readme.slice(0, idx) + body, 'utf8');
+      }
+    " "$PKG_VER"
+    echo "Populated $WRAPPER/README.md release notes for $PKG_VER"
+  fi
 fi
 
 echo "Assembled $WRAPPER/bin + $WRAPPER/template/app"
