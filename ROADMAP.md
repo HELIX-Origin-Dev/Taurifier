@@ -57,4 +57,4 @@ flowchart LR
   - Drop `--scaffold` and forward Tauri's own native commands (`init`, `dev`, `build`, `icon`, `info`, `android`, `ios`, `signer`, `add`, `plugin`, `migrate`, `completions`) verbatim with full upstream flag support.
   - Introduce `taurifier wrap <url>` as the dedicated web-wrapper creation command (with `--catalogue`, `--crate`, `--inject`, `--adguard`, and wrapper options), keeping Taurifier-only commands limited to capabilities Tauri does not provide (`resolve`, `normalize`, `sanitize`, `crates`, `catalogue`).
 - **Following Major (`56.x` — Tauri v3):**
-  - Adopt Tauri v3 (`56.x`) in step with upstream releases while keeping downstream upgrade paths predictable.
+  - Adopt Tauri v3 (`56.x`) in step with upstream releases while keeping downstream upgrade paths predictable (tracked daily via the open `Tauri v3 Migration Tracker (56.x)` GitHub issue).

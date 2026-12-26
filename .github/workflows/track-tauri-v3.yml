@@ -1,0 +1,44 @@
+name: Track Tauri v3
+run-name: "Track Tauri v3 · ${{ github.event_name }}"
+
+on:
+  schedule:
+    # Daily 13:00 UTC check against upstream tauri-apps/tauri@v3.
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview issue/comment update without mutating'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: track-tauri-v3
+  cancel-in-progress: true
+
+jobs:
+  update-issue:
+    name: Update Tauri v3 tracking issue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Refresh Tauri v3 tracking issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRACKER_REPO: ${{ github.repository }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/track-tauri-v3.mjs --dry-run
+          else
+            node scripts/track-tauri-v3.mjs
+          fi
