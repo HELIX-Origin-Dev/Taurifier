@@ -6,7 +6,8 @@ Native web-to-app builder and scaffolding toolkit for Tauri v2 (native Rust buil
 
 | Area | Current State | Notes |
 | --- | --- | --- |
-| Latest Release | `54.0.1` | Native Rust builder (`builder/`) via `@helix-origin-dev/taurifier` wrapper + per-platform binaries |
+| Latest Release | ![Latest Release](https://img.shields.io/github/v/release/HELIX-Origin-Dev/Taurifier?style=plastic&labelColor=090b12) | Live from GitHub Releases · ![Pre-release](https://img.shields.io/github/v/release/HELIX-Origin-Dev/Taurifier?include_prereleases&label=pre-release&style=plastic&labelColor=090b12) |
+| CI & Health | ![CI](https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/Taurifier/ci.yml?branch=main&label=CI&style=plastic&labelColor=090b12) | ![Open Issues](https://img.shields.io/github/issues/HELIX-Origin-Dev/Taurifier?style=plastic&labelColor=090b12) ![Downloads](https://img.shields.io/github/downloads/HELIX-Origin-Dev/Taurifier/total?style=plastic&labelColor=090b12) |
 | Engine | ✅ Live | Native Tauri v2 webviews (WebView2 / WKWebView / WebKitGTK), stock platform UA |
 | Builder & API | ✅ Live | Native Rust builder (`taurifier-builder`) + thin Node wrapper (`node-wrapper/`); plain Tauri `--config` merge semantics |
 | Template System | ✅ Live | Unified `template/` root (`template/app/` Rust core + `template/frameworks/<name>/`) |
