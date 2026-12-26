@@ -20,6 +20,7 @@ use taurifier_builder::constants::BUILDER_VERSION;
 use taurifier_builder::infer::{infer_arch, infer_platform};
 use taurifier_builder::options::normalize_url::normalize_url;
 use taurifier_builder::options::sanitize_filename::sanitize_filename;
+use taurifier_builder::options::{parse_raw_options, resolve_app_options};
 
 fn print_usage() {
     println!(
@@ -30,6 +31,7 @@ Usage:\n\
   taurifier --normalize <url>\n\
   taurifier --sanitize <name> [platform]\n\
   taurifier --scaffold <out> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--inject <file>]... [--adguard <file>]... [--param KEY=VALUE]... [--config <file>] [--targets <csv>]\n\
+  taurifier --resolve <options...>\n\
   taurifier --build <dir> [--targets <csv>] [--debug] [--dry-run]",
         BUILDER_VERSION
     );
@@ -248,6 +250,17 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         Some("--scaffold") => run_scaffold(args),
+        Some("--resolve") => {
+            let raw = parse_raw_options(&args[1..])?;
+            let (app, warnings) = resolve_app_options(raw)?;
+            for msg in warnings {
+                eprintln!("WARN: {msg}");
+            }
+            let json = serde_json::to_string_pretty(&app)
+                .map_err(|err| format!("Failed serializing resolved options: {err}"))?;
+            println!("{json}");
+            Ok(())
+        }
         Some("--build") => run_build(args),
         Some(other) => Err(format!(
             "Unknown flag \"{other}\". Run with --help for usage."
