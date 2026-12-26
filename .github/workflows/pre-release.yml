@@ -19,6 +19,11 @@ on:
         description: 'Pre-release tag (e.g. v54.0.5-rc.1)'
         required: true
         type: string
+      platforms:
+        description: 'Platform scope for scoped updates: all (default) or comma list (windows,linux,macos). Tag-push releases always build all.'
+        required: false
+        default: 'all'
+        type: string
       attempt:
         description: 'Auto-retry attempt counter (internal; max 3)'
         required: false
@@ -100,11 +105,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          PLATFORMS: ${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'all' }}
         run: |
           set -euo pipefail
+          SCOPE="${PLATFORMS:-all}"
+          in_scope() {
+            [ "$SCOPE" = "all" ] || printf ',%s,' "$SCOPE" | grep -qi ",$1,"
+          }
           EXISTING="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || true)"
           has_asset() { printf '%s\n' "$EXISTING" | grep -Fxq "$1"; }
           for plat in linux macos windows; do
+            if ! in_scope "$plat"; then
+              echo "Skipping $plat (out of scope '$SCOPE'; will carry forward from previous release)."
+              echo "need_${plat}=false" >> "$GITHUB_OUTPUT"
+              echo "${plat}_arches=" >> "$GITHUB_OUTPUT"
+              continue
+            fi
             arches=""
             case "$plat" in
               linux)
@@ -192,8 +208,26 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          PLATFORMS: ${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'all' }}
         run: |
           set -euo pipefail
+          SCOPE="${PLATFORMS:-all}"
+          in_scope() {
+            [ "$SCOPE" = "all" ] || printf ',%s,' "$SCOPE" | grep -qi ",$1,"
+          }
+          bin_platform() {
+            case "$1" in
+              taurifier-linux-*) echo linux ;;
+              taurifier-darwin-*) echo macos ;;
+              taurifier-win32-*) echo windows ;;
+            esac
+          }
+          PREV_TAG=""
+          if [ "$SCOPE" != "all" ]; then
+            PREV_TAG="$(gh api "repos/${{ github.repository }}/releases?per_page=20" \
+              --jq "[.[] | select(.draft == false and .prerelease == false and .tag_name != \"$TAG\")][0].tag_name // \"\"" 2>/dev/null || true)"
+            echo "Scoped update ('$SCOPE'): carry-forward source release = ${PREV_TAG:-none}"
+          fi
           EXPECTED=(
             taurifier-linux-x64
             taurifier-linux-arm64
@@ -212,25 +246,32 @@ jobs:
                 found="artifacts/existing/$bin"
               fi
             fi
+            if [ -z "$found" ] && [ -n "$PREV_TAG" ] && ! in_scope "$(bin_platform "$bin")"; then
+              mkdir -p "artifacts/carry-forward"
+              if gh release download "$PREV_TAG" --repo "${{ github.repository }}" --pattern "$bin" --dir "artifacts/carry-forward" --clobber 2>/dev/null; then
+                found="artifacts/carry-forward/$bin"
+                echo "Carried forward $bin from $PREV_TAG"
+              fi
+            fi
             if [ -n "$found" ] && [ -f "$found" ]; then
               cp "$found" "./$bin"
               ASSETS+=("./$bin")
               case "$bin" in
-                taurifier-linux-x64) dest="artifacts/taurifier-linux-x64" ;;
-                taurifier-linux-arm64) dest="artifacts/taurifier-linux-arm64" ;;
-                taurifier-darwin-x64) dest="artifacts/taurifier-darwin-x64" ;;
-                taurifier-darwin-arm64) dest="artifacts/taurifier-darwin-arm64" ;;
-                taurifier-win32-x64.exe) dest="artifacts/taurifier-win32-x64" ;;
-                taurifier-win32-arm64.exe) dest="artifacts/taurifier-win32-arm64" ;;
+                taurifier-linux-x64) dest="staged-artifacts/taurifier-linux-x64" ;;
+                taurifier-linux-arm64) dest="staged-artifacts/taurifier-linux-arm64" ;;
+                taurifier-darwin-x64) dest="staged-artifacts/taurifier-darwin-x64" ;;
+                taurifier-darwin-arm64) dest="staged-artifacts/taurifier-darwin-arm64" ;;
+                taurifier-win32-x64.exe) dest="staged-artifacts/taurifier-win32-x64" ;;
+                taurifier-win32-arm64.exe) dest="staged-artifacts/taurifier-win32-arm64" ;;
               esac
               mkdir -p "$dest"
-              if [ "$found" != "$dest/$bin" ]; then cp "$found" "$dest/$bin"; fi
+              cp "$found" "$dest/$bin"
             else
               MISSING+=("$bin")
             fi
           done
           if [ "${#MISSING[@]}" -eq 0 ]; then
-            bash scripts/release/assemble-wrapper.sh artifacts
+            bash scripts/release/assemble-wrapper.sh staged-artifacts
             (cd node-wrapper && npm pack)
             mv node-wrapper/*.tgz taurifier.tgz
             ASSETS+=("./taurifier.tgz")
@@ -265,6 +306,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          PLATFORMS: ${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'all' }}
           ATTEMPT: ${{ inputs.attempt || '1' }}
         run: |
           set -euo pipefail
@@ -280,4 +322,5 @@ jobs:
             --repo "${{ github.repository }}" \
             --ref main \
             -f tag="$TAG" \
+            -f platforms="${PLATFORMS:-all}" \
             -f attempt="$NEXT"
