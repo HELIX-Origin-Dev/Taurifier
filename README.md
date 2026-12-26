@@ -18,22 +18,23 @@
 - **Documentation:** [taurifier.helix-origin.club](https://taurifier.helix-origin.club/)
 - **HELIX Origin Portal:** [www.helix-origin.club](https://www.helix-origin.club/)
 
-> Status: **`54.0.0` is the current stable release** (`54.0.1-rc.2` in flight) — the native Rust builder (`builder/`, `taurifier-builder`) is published via the thin `@helix-origin-dev/taurifier` Node wrapper on GitHub Packages and as release binaries/tarball on GitHub Releases (no Docker/Snap builds). Taurifier uses your own rustup/cargo installation directly.
+> Status: The native Rust builder (`builder/`, `taurifier-builder`) is distributed as **direct per-arch binaries on GitHub Releases** (`taurifier-linux-{x64,arm64}`, `taurifier-darwin-{x64,arm64}`, `taurifier-win32-{x64,arm64}.exe`, verified by `SHA256SUMS.txt`). **GitHub Packages (npm) publishing is retired** because immutable npm package versions require every platform binary to exist before publishing, meaning a queued macOS runner could block Linux, Windows, and downstream builds. Direct release binaries keep every platform/arch independent and require no registry auth. Taurifier uses your own rustup/cargo installation directly (no Docker/Snap builds).
 
 ## Installation & usage
 
-Install the published package (GitHub Packages registry — map the scope in your `.npmrc` and authenticate with a token carrying `read:packages`, as in this repo's `.npmrc`):
+Download the native binary for your platform and architecture from the [latest GitHub Release](https://github.com/HELIX-Origin-Dev/Taurifier/releases/latest) (no registry authentication needed):
+
+- **Linux:** `taurifier-linux-x64` or `taurifier-linux-arm64`
+- **macOS:** `taurifier-darwin-x64` or `taurifier-darwin-arm64`
+- **Windows:** `taurifier-win32-x64.exe` or `taurifier-win32-arm64.exe`
+
+Verify the download against `SHA256SUMS.txt` on the same release, make it executable on Linux/macOS (`chmod +x taurifier-*`), and place it on your `PATH` (or point `TAURIFIER_BIN` at it):
 
 ```bash
-npm install -g @helix-origin-dev/taurifier
+./taurifier-linux-x64 --version
 ```
 
-Or install the version-free release tarball (no registry auth needed):
-
-```bash
-npm install -g ./taurifier.tgz   # downloaded from the GitHub Release
-taurifier --version
-```
+> **Why no GitHub Packages / npm wrapper?** Starting with the native Rust rewrite, the thin Node.js wrapper is no longer needed. Because npm/GitHub Packages versions are immutable, publishing a single multi-platform package forced every release to wait for all 6 native runners (most notably macOS queue capacity). Direct per-arch GitHub Release binaries publish independently as each runner finishes so no platform blocks another.
 
 Or install from a clone:
 

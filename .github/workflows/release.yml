@@ -46,7 +46,6 @@ permissions:
   actions: write
   issues: write
   pull-requests: write
-  packages: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -348,13 +347,9 @@ jobs:
             fi
           done
           if [ "${#MISSING[@]}" -eq 0 ]; then
-            bash scripts/release/assemble-wrapper.sh staged-artifacts
-            (cd node-wrapper && npm pack)
-            mv node-wrapper/*.tgz taurifier.tgz
-            ASSETS+=("./taurifier.tgz")
             echo "all_present=true" >> "$GITHUB_OUTPUT"
           else
-            echo "WARNING: missing binary artifact(s): ${MISSING[*]} — attaching available assets only; skipping npm publish."
+            echo "WARNING: missing binary artifact(s): ${MISSING[*]} — attaching available assets only."
             echo "all_present=false" >> "$GITHUB_OUTPUT"
           fi
           if [ "${#ASSETS[@]}" -eq 0 ]; then
@@ -366,61 +361,6 @@ jobs:
           sha256sum "${SUM_FILES[@]}" > SHA256SUMS.txt
           ls -la "${SUM_FILES[@]}" SHA256SUMS.txt
           gh release upload "$TAG" "${ASSETS[@]}" SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
-
-  publish-npm:
-    name: Publish wrapper to GitHub Packages
-    needs: [package]
-    # Stable tags only and only when all 6 binaries are present (never publish
-    # an incomplete wrapper tarball to GitHub Packages).
-    if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !contains(github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name, '-') && needs.package.outputs.all_present == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Checkout release tag
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
-      - name: Setup Node.js (GitHub Packages registry)
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          registry-url: https://npm.pkg.github.com
-          scope: '@helix-origin-dev'
-      - name: Download Rust binary artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: taurifier-*
-          path: artifacts
-      - name: Fill any already-attached binaries from release
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          for spec in \
-            "taurifier-linux-x64:taurifier-linux-x64" \
-            "taurifier-linux-arm64:taurifier-linux-arm64" \
-            "taurifier-darwin-x64:taurifier-darwin-x64" \
-            "taurifier-darwin-arm64:taurifier-darwin-arm64" \
-            "taurifier-win32-x64.exe:taurifier-win32-x64" \
-            "taurifier-win32-arm64.exe:taurifier-win32-arm64"; do
-            bin="${spec%%:*}"
-            dir="${spec##*:}"
-            if [ ! -f "artifacts/$dir/$bin" ]; then
-              mkdir -p "artifacts/$dir"
-              gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$bin" --dir "artifacts/$dir" --clobber
-            fi
-          done
-      - name: Assemble Node wrapper package
-        run: bash scripts/release/assemble-wrapper.sh artifacts
-      - name: Publish @helix-origin-dev/taurifier (native wrapper)
-        working-directory: node-wrapper
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-        run: npm publish
 
   auto-retry:
     name: Auto-retry release on cancelled runner leg
@@ -460,7 +400,7 @@ jobs:
 
   report:
     name: Report genuine publish failures (one issue per run)
-    needs: [publish, build-linux, build-macos, build-windows, package, publish-npm]
+    needs: [publish, build-linux, build-macos, build-windows, package]
     if: always() && (needs.publish.result == 'success' || needs.publish.result == 'failure')
     outputs:
       issue_number: ${{ steps.issue.outputs.issue_number }}

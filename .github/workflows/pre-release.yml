@@ -271,10 +271,6 @@ jobs:
             fi
           done
           if [ "${#MISSING[@]}" -eq 0 ]; then
-            bash scripts/release/assemble-wrapper.sh staged-artifacts
-            (cd node-wrapper && npm pack)
-            mv node-wrapper/*.tgz taurifier.tgz
-            ASSETS+=("./taurifier.tgz")
             echo "all_present=true" >> "$GITHUB_OUTPUT"
           else
             echo "WARNING: missing binary artifact(s): ${MISSING[*]} — attaching available assets only."
