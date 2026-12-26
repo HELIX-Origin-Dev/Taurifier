@@ -8,7 +8,7 @@ weight: 1
 
 ## Overview
 
-Taurifier is a Node/TypeScript CLI (and library) whose scripted core generates a Tauri v2 webapp for the target site with exactly the features the args specify, then builds it. Generated apps load their target site directly in the platform's native webview (WebView2 / WKWebView / WebKitGTK) with the stock platform user agent; Electron is not involved anywhere in the current builder. There are no bundled app templates: one canonical Rust core plus scripted frontend scaffolds (`--framework`).
+As of **`54.0.0`**, Taurifier ships a native Rust builder (`builder/`, `taurifier-builder`) via a thin zero-dependency Node wrapper (`node-wrapper/`). Its core generates a Tauri v2 webapp for the target site with exactly the features the args specify, then builds it. Generated apps load their target site directly in the platform's native webview (WebView2 / WKWebView / WebKitGTK) with the stock platform user agent; Electron is not involved anywhere in the current builder. There are no bundled app templates: one canonical Rust core plus scripted frontend scaffolds (`--framework`).
 
 ## Pipeline (`src/build/buildTaurifierApp.ts`)
 
@@ -40,4 +40,4 @@ The generated frontend (the `--framework` fragment) is build-time shell/fallback
 
 The revival first modernized the Electron builder, then prototyped embedded-Chromium frontends (CDP screencast, then OS-window embedding). Both were removed: CDP/DevTools-protocol communication is bot-flagged and prohibited, driving the system browser is out of scope, and Electron's bundled-Chromium UA never matched the native platform identity services check. Tauri v2's native webviews present the platform UA by construction, which is what works. No legacy compatibility shims are carried: removed options simply no longer exist (see the CLI reference for replacements).
 
-Planned direction — the official **next-major** direction (54.x, continuing Nativefier's versioning; not current work): replace the TypeScript builder — inherited from Nativefier — with a native Rust builder framework. The TS builder came first deliberately, to prove out the structure and feature set inherited from Nativefier before committing to a native implementation; the final product will be built in Rust, the same native language Tauri itself uses, which generally works better for a builder wrapped around Tauri. The swap is builder-side only: the template core under `template/app/` is already Rust, and the `template/` root assembly (core + fragment + generated consuming files) is framework-agnostic.
+The `54.0.0` release completed the migration from the TypeScript builder to the native Rust builder (`builder/`), wrapped by the thin `@helix-origin-dev/taurifier` Node package (`node-wrapper/`). Both builder and template core (`template/app/`) now share the same Rust toolchain as Tauri itself, while classic positional CLI forms remain supported.

@@ -30,7 +30,7 @@ Welcome to the documentation for **Taurifier**, the maintained revival of the ar
 ```mermaid
 flowchart LR
     CLI["taurifier &lt;url&gt; [options]<br/>(CLI or programmatic API)"] --> Options["Normalize options<br/>defaults, name/icon inference"]
-    Options --> Templates["Resolve templates<br/>app + paired installer (opt-in)"]
+    Options --> Templates["Assemble template<br/>template/app + framework fragment"]
     Templates --> Toolchain["Your Rust toolchain<br/>(rustup homes as rustup resolves them)"]
     Toolchain --> Build["tauri build<br/>native webview, stock UA"]
     Build --> Installers["Installers + app binary<br/>Windows / macOS / Linux"]
@@ -45,13 +45,14 @@ flowchart LR
 | --- | --- |
 | **Same CLI** | `taurifier <targetUrl> [outputDirectory] [options]` — Nativefier's usage and versioning continue under the new name (52.0.0 → first Taurifier 53.0.0). |
 | **Native Webview** | Tauri v2 on WebView2 / WKWebView / WebKitGTK with the stock platform user agent; sites load directly, with tray, menus, and window options. |
-| **Templates** | Opt-in app + installer template pairing (`--app-template`, `--installer-template`); unspecified means the bundled Svelte app template and generic `stock` installer. |
+| **Templates & Scaffolds** | `--framework` (`vanilla`, `svelte`, `react`, `vue`) over the canonical Rust core (`template/app/`), plus `--template <path>` and `--scaffold` for custom apps. |
+| **Companion Crates** | Opt-in `--crate <id>` support for companion Rust crates from `Taurifier-Crates`. |
 | **Your Toolchain** | Taurifier builds with your own rustup/cargo installation exactly as rustup resolves it — Rust homes are never redirected into a builder cache. |
 | **Cross-Platform** | Windows, macOS, and Linux installers from one codebase, with per-OS platform modules in every template. |
 
 ## Status
 
-Taurifier is not yet published as a package release — install it from a clone of the repository (see [Getting Started](/user/getting-started/)). See the repository `CHANGELOG.md` for the full Taurifier-to-Taurifier history and `ROADMAP.md` for the plan.
+Taurifier **`54.0.0`** (native Rust builder via thin Node wrapper) is published on GitHub Packages as `@helix-origin-dev/taurifier` and on GitHub Releases with per-platform native binaries (see [Getting Started](/user/getting-started/)). See the repository `CHANGELOG.md` for the full Nativefier-to-Taurifier history and `ROADMAP.md` for the plan.
 
 ## Quick Navigation
 

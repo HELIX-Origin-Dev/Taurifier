@@ -10,7 +10,7 @@ Taurifier turns a website into a native desktop app. It is the maintained reviva
 
 ## Status
 
-Taurifier **53.0.0** is published on GitHub Packages as `@helix-origin-dev/taurifier` and as a version-free `taurifier.tgz` asset on the GitHub Release; installing from a clone (below) also works. The version line continues Nativefier's: `53.0.0` is the first Taurifier version, with the full changelog history preserved.
+Taurifier **`54.0.0`** (`54.0.1-rc.2` in flight) is published on GitHub Packages as `@helix-origin-dev/taurifier` — a thin zero-dependency Node wrapper that invokes the bundled per-platform native Rust builder (`taurifier-builder`) — and as release binaries/tarball on GitHub Releases; installing from a clone (below) also works. The version line continues Nativefier's (`52.0.0` → first Taurifier `53.0.0` → Rust rewrite `54.0.0`), with the full changelog history preserved.
 
 ## Requirements
 

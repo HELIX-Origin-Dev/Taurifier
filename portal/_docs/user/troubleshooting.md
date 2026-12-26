@@ -48,4 +48,4 @@ Some installers only build on their own platform (a `.dmg` needs macOS tooling).
 
 ## Getting help
 
-Run with `--verbose` for full logs. Builds invoke `cargo`, `rustup`, `git` (templates repo only), and npm lifecycle scripts (`node` must be resolvable — the builder puts its own Node directory first on the child PATH).
+Run with `--verbose` for full logs. Builds invoke `cargo`, `rustup`, and npm lifecycle scripts (`node` must be resolvable — the builder puts its own Node directory first on the child PATH).

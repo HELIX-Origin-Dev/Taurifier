@@ -1,14 +1,14 @@
 # 🗺️ Taurifier — Project Roadmap
 
-Native web-to-app builder and scaffolding toolkit for Tauri v2 (TypeScript CLI + programmatic API over native platform webviews with stock user agents).
+Native web-to-app builder and scaffolding toolkit for Tauri v2 (native Rust builder shipped via a thin Node wrapper over native platform webviews with stock user agents).
 
 ## 📊 Status At A Glance
 
 | Area | Current State | Notes |
 | --- | --- | --- |
-| Latest Release | `53.3.0` (preparing) | Final TypeScript 53.x update; published as `@helix-origin-dev/taurifier` + release tarball |
+| Latest Release | `54.0.0` (`54.0.1-rc.2` in flight) | Native Rust builder (`builder/`) via `@helix-origin-dev/taurifier` wrapper + per-platform binaries |
 | Engine | ✅ Live | Native Tauri v2 webviews (WebView2 / WKWebView / WebKitGTK), stock platform UA |
-| Builder & API | ✅ Live | TypeScript CLI + `buildTaurifierApp`; plain Tauri `--config` merge semantics |
+| Builder & API | ✅ Live | Native Rust builder (`taurifier-builder`) + thin Node wrapper (`node-wrapper/`); plain Tauri `--config` merge semantics |
 | Template System | ✅ Live | Unified `template/` root (`template/app/` Rust core + `template/frameworks/<name>/`) |
 | Installers | ✅ Live | Opt-in `--bundle-targets` using stock Tauri bundles (NSIS/MSI, DMG, deb/AppImage/rpm) |
 
@@ -47,10 +47,10 @@ flowchart LR
 | --- | --- | --- | --- |
 | Builder Fixes Release | `53.3.0` | Shipped | Node 24 LTS floor, plain `--config` merge, user-owned Rust/npm homes, unified `template/`, `.npmrc` scaffold wiring |
 | Native Rust Builder | `54.0.0` | Shipped | Native Rust builder (`builder/`) shipped via the thin Node wrapper package (`node-wrapper/`) with bundled per-platform binaries and `template/app`; classic positional CLI forms retained |
+| Patch Fix Release | `54.0.1-rc.2` | In flight | Linux display-name sanitization preserves spaces for `.desktop` and Wayland `app_id` matching |
 | Tauri v3 Migration | `55.x` | Expected | Track Tauri v3 API, AGP, and template changes once released |
 
-- **Near-Term (`53.x`):**
-  - Ship in-tree fixes for `--config` semantics, untouched user toolchain homes, single `template/` consolidation, and complete scaffold readiness warnings (including `.npmrc` GitHub Packages registry wiring).
-- **Major Evolution (`54.x` → `55.x`):**
-  - Migrate the builder orchestration layer from TypeScript to native Rust (`54.x`) so both builder and template core share the same toolchain and runtime as Tauri itself.
+- **Current (`54.x`):**
+  - Native Rust builder (`builder/`) and thin Node wrapper (`node-wrapper/`) share the same toolchain and runtime as Tauri itself, with opt-in companion crate support (`--crate <id>`) and preserved Linux display names.
+- **Next Major (`55.x`):**
   - Adopt Tauri v3 (`55.x`) in step with upstream releases while keeping downstream upgrade paths predictable.

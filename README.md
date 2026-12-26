@@ -1,11 +1,11 @@
+# Taurifier
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/branding/banners/readme-banner-1280x320-light.stamped.png">
     <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/branding/banners/readme-banner-1280x320-dark.stamped.png" alt="Taurifier Banner" width="100%">
   </picture>
 </p>
-
-# Taurifier
 
 <p>
   <a href="https://github.com/HELIX-Origin-Dev/Taurifier/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/Taurifier/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
@@ -18,7 +18,7 @@
 - **Documentation:** [taurifier.helix-origin.club](https://taurifier.helix-origin.club/)
 - **HELIX Origin Portal:** [www.helix-origin.club](https://www.helix-origin.club/)
 
-> Status: **53.0.0 is the current release** — published on GitHub Packages as `@helix-origin-dev/taurifier` and as a version-free `taurifier.tgz` asset on the GitHub Release (no Docker/Snap builds). The builder manages its own Rust toolchain and caches, so there is nothing else to set up by hand.
+> Status: **`54.0.0` is the current stable release** (`54.0.1-rc.2` in flight) — the native Rust builder (`builder/`, `taurifier-builder`) is published via the thin `@helix-origin-dev/taurifier` Node wrapper on GitHub Packages and as release binaries/tarball on GitHub Releases (no Docker/Snap builds). Taurifier uses your own rustup/cargo installation directly.
 
 ## Installation & usage
 
@@ -60,6 +60,7 @@ Taurifier infers the app name (your `--name`, else the site host) and icon (your
 - Tray, menus, window sizing/position, single-instance, zoom, inject CSS/JS (`--inject`)
 - **Framework choice** (`--framework`: vanilla default, svelte, react, vue) for the generated app workspace — generate, then redesign freely; stock Tauri installers only when `--bundle-targets` is given
 - **Per-platform template core:** cfg-gated Rust modules for windows/macos/linux/android/ios plus per-platform `Tauri.<platform>.toml` config fragments, so desktop and mobile targets build from one template without leaking each other's constraints
+- **Companion Rust crates (`--crate <id>`):** opt-in companion crates from `Taurifier-Crates` wired directly into generated apps
 - **Catalogue profiles** (`--catalogue <app>`): premade per-site options + inject fixes from the separate catalogue repo, via CLI or the programmatic API
 - Internal/external URL routing (`--internal-urls` opt-in per site), proxy support, downloads (`--file-download-options`), deep links (`--protocol`), autostart, updater, Discord Rich Presence
 - Programmatic API with full parity: `buildTaurifierApp(options)` (legacy callback style also exported)
@@ -104,7 +105,8 @@ taurifier --scaffold ./my-app
 ```bash
 npm run build        # TypeScript build (shared + src)
 npm run lint
-npx jest --coverage=false   # unit tests on compiled lib/
+npm test             # jest unit tests on compiled lib/
+cargo test --manifest-path builder/Cargo.toml   # native Rust builder tests
 ```
 
 See the [developer documentation](https://taurifier.helix-origin.club/developer/architecture/) for the pipeline, template contract, and verification gate.

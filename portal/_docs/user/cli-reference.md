@@ -37,6 +37,7 @@ Usage: `taurifier <targetUrl> [outputDirectory] [options]`. The syntax is unchan
 | `--framework` | Frontend scaffold for the generated workspace: `vanilla` (default, the Tauri v2 default), `svelte`, `react`, or `vue`. The generated app is yours to redesign afterwards |
 | `--template <path>` | Advanced — your own app template directory (containing `src-tauri/` plus your frontend) for proper web apps of your own, not site wraps (use generation for wraps). Replaces the bundled Taurifier template and framework scaffold; the builder still stamps options, injects, icon and `tauri.conf.json` into it, and the template must build on Taurifier's runtime methods for Taurifier features — customize/improve them, do not replace them (see the [templates guide](/user/templates/)) |
 | `--catalogue <app>` (alias `--catalog`) | Build from a catalogue profile (taurifier-catalog): supplies target URL, name, options and remote injects; explicit args override. Programmatic: `buildTaurifierApp({ catalogue: '<app>' })` |
+| `--crate <id>` | Opt-in companion Rust crate from `Taurifier-Crates` wired into the generated app's `Cargo.toml` |
 | `--options-file <path>` | JSON file of option values merged under explicit CLI args |
 
 See the [templates guide](/user/templates/).

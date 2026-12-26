@@ -39,4 +39,4 @@ Taurifier continues Nativefier's versioning system (semver from `52.0.0`); the f
 
 ## Releasing
 
-Releases are cut by pushing a `v<version>` tag (or dispatching `.github/workflows/release.yml` with a tag): the workflow publishes the GitHub Release with notes rendered from the matching `CHANGELOG.md` section, attaches the version-free `taurifier.tgz` tarball, and — on tag pushes only — publishes `@helix-origin-dev/taurifier` to GitHub Packages. Distribution uses GitHub Packages rather than npmjs.
+Releases are cut by pushing a `v<version>` tag (or dispatching `.github/workflows/release.yml` with a tag). Per-platform workflows (`build-{linux,macos,windows}.yml`) compile the native Rust builder binaries, `scripts/release/assemble-wrapper.sh` bundles them with `node-wrapper/` and `template/app/`, and the release workflow publishes notes rendered from the matching `CHANGELOG.md` section, attaches the binaries and `SHA256SUMS.txt`, and publishes `@helix-origin-dev/taurifier` to GitHub Packages.
