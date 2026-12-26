@@ -12,6 +12,8 @@ on:
     paths:
       - 'src/**'
       - 'shared/**'
+      - 'builder/**'
+      - 'node-wrapper/**'
       - 'template/**'
       - 'package.json'
       - 'package-lock.json'
@@ -24,6 +26,8 @@ on:
     paths:
       - 'src/**'
       - 'shared/**'
+      - 'builder/**'
+      - 'node-wrapper/**'
       - 'template/**'
       - 'package.json'
       - 'package-lock.json'
@@ -59,3 +63,20 @@ jobs:
         run: npm run build
       - name: Test
         run: npx jest --coverage=false
+
+  rust-builder:
+    name: Rust builder tests
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust builder
+        run: cargo test --manifest-path builder/Cargo.toml
+      - name: Build Rust builder
+        run: cargo build --manifest-path builder/Cargo.toml
