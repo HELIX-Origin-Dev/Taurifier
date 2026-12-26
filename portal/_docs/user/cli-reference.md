@@ -1,41 +1,45 @@
 ---
 title: "CLI Reference"
-description: "Every Taurifier 54.x command and option, verified directly against builder/src/main.rs and builder/src/options/cli.rs."
+description: "Every Taurifier 55.x command and option, verified directly against builder/src/main.rs and builder/src/options/cli.rs."
 slug: "user/cli-reference"
 category: "User Guide"
 weight: 2
 ---
 
-Taurifier **`54.x`** ships the native Rust builder (`taurifier-builder`) behind the thin `@helix-origin-dev/taurifier` Node wrapper. Flags are **single-word-first** (`--targets`, `--nobundle`, `--single`, etc.). Run `taurifier --help` for the always-current usage text.
+Taurifier **`55.x`** ships as a direct per-arch native Rust binary (`taurifier-builder`) distributed on GitHub Releases (GitHub Packages and the thin Node.js wrapper are retired; macOS and iOS are manual-build-only). Flags are **single-word-first** (`--targets`, `--nobundle`, `--single`, etc.). Run `taurifier --help` for the always-current usage text.
 
 ## Commands
 
 ```text
-taurifier --version
-taurifier --info
-taurifier --normalize <url>
-taurifier --sanitize <name> [platform]
-taurifier --scaffold <out> [options...]
-taurifier --resolve <options...>
-taurifier --build <dir> [--targets <csv>] [--debug] [--dry-run]
-taurifier <targetUrl> [outputDirectory] [options...]
-taurifier "<Name>" <targetUrl> [outputDirectory] [options...]
+taurifier wrap <url> [--out <dir>] [--name <name>] [options...]
+taurifier resolve <options...>
+taurifier normalize <url>
+taurifier sanitize <name> [platform]
+taurifier crates [list]
+taurifier catalogue [list]
+taurifier <tauri-subcommand> [args...]   # verbatim pass-through to cargo tauri
+taurifier tauri <args...>                # explicit pass-through to cargo tauri
+taurifier --version | --info | --help
 ```
 
-The classic positional forms (`<targetUrl> [outputDirectory]` and `"<Name>" <targetUrl> [outputDirectory]`) are translated to `--scaffold` internally and expand `-n` → `--name`, `-p` → `--platform`, and `-a` → `--arch`.
+`--scaffold` was removed in `55.x` — use `taurifier wrap <url> [--out <dir>]` instead. Bare URLs (`taurifier https://example.com`) also route to `wrap`.
 
 | Command | What it does |
 | --- | --- |
+| `wrap <url>` | Prepare a Taurifier/Tauri v2 project workspace (defaults `--out` to the sanitized `--name` or site host) |
+| `resolve <options...>` | Parse and resolve options, printing the normalized JSON without writing files |
+| `normalize <url>` | Normalize and print a URL (warns on stderr when adjusted) |
+| `sanitize <name> [platform]` | Sanitize an app name for safe cross-OS naming (spaces are preserved on Linux; bidi marks are stripped and trimmed) |
+| `crates [list]` | Show the companion Rust crates registry |
+| `catalogue [list]` | Show the app catalogue profiles registry |
+| `<tauri-subcommand> [args...]` | Forward `init`, `dev`, `build`, `bundle`, `android`, `ios`, `migrate`, `info`, `add`, `remove`, `plugin`, `icon`, `signer`, `completions`, `permission`, `capability` verbatim to `cargo tauri` |
+| `tauri <args...>` | Explicitly forward all following arguments verbatim to `cargo tauri` |
 | `--version`, `-v` | Print the builder version and exit |
 | `--help`, `-h` | Print CLI usage and exit |
 | `--info` | Print detected host platform and architecture as JSON |
-| `--normalize <url>` | Normalize and print a URL (warns on stderr when adjusted) |
-| `--sanitize <name> [platform]` | Sanitize an app name for safe cross-OS naming (spaces are preserved on Linux; bidi marks are stripped and trimmed) |
-| `--scaffold <out>` | Prepare a Taurifier/Tauri v2 project workspace at `<out>`. Also accepts positional `<out> ["<Name>" ["<URL>"]]` |
-| `--resolve <options...>` | Parse and resolve options, printing the normalized JSON without writing files |
 | `--build <dir>` | Build an existing Taurifier/Tauri project directory (must contain `src-tauri/tauri.conf.json`). Accepts `--targets <csv>`, `--debug`, and `--dry-run` |
 
-## Scaffold-specific options
+## Wrap-specific options
 
 | Option | What it does |
 | --- | --- |

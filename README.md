@@ -72,26 +72,42 @@ Removed Nativefier options (Electron-era) and their replacements are listed in t
 
 ```bash
 # Basic wrap with a name and tray
-taurifier https://example.com --name Example --tray true
+taurifier wrap https://example.com --name Example --tray true
+
+# Custom output directory
+taurifier wrap https://example.com --out ./my-app --name "Example App" --tray
 
 # Build from a catalogue profile (options + site fixes included)
-taurifier --catalogue youtube-music
+taurifier wrap https://music.youtube.com --catalogue youtube-music
 
-# Downloads with a save prompt, React frontend scaffold
-taurifier https://example.com --framework react --file-download-options '{"saveAs":true}'
+# Forward native Tauri CLI commands verbatim to `cargo tauri`
+taurifier build --bundles deb,appimage
+taurifier dev
+taurifier tauri info
 
-# Binary only, no installers (fast iteration)
-taurifier https://example.com --skip-bundle
-
-# Name-first form (name positional, no --name arg needed)
-taurifier "Example App" "https://www.example.com" --tray
-
-# Scaffold a usable template (taurifier as devDependency) and customize it yourself
-taurifier --scaffold ./my-app "Example App" "https://www.example.com" --tray --adguard
-
-# Scaffold only — emit the template and exit
-taurifier --scaffold ./my-app
+# Taurifier utility commands
+taurifier resolve --url https://example.com --name Example
+taurifier normalize example.com
+taurifier sanitize "My App" linux
+taurifier crates
+taurifier catalogue
 ```
+
+## Migration (`54.x → 55.x`)
+
+- **`--scaffold` is removed:** replace `taurifier --scaffold <out> --url <url>` with `taurifier wrap <url> --out <out>`.
+- **Native Tauri CLI pass-through:** any standard `cargo tauri` subcommand (`init`, `dev`, `build`, `bundle`, `android`, `ios`, `migrate`, `info`, `add`, `remove`, `plugin`, `icon`, `signer`, `completions`, `permission`, `capability`) or `taurifier tauri <args...>` forwards verbatim to `cargo tauri`.
+- **Direct binary distribution:** GitHub Packages / the Node.js wrapper are retired; download per-arch native binaries directly from GitHub Releases. macOS and iOS builds are manual-build-only due to runner capacity limits.
+
+## App Catalogue Store (Planned in `55.x`)
+
+Building an App Catalogue Store that requires **GitHub login** and creates each user's per-app repository under their **own GitHub profile**, with a **PayPal recurring monthly subscription button** (disabled initially until every listed app is verified working end-to-end):
+
+| Tier | Price | Apps | Platforms & Support |
+| --- | --- | --- | --- |
+| **Tier 1** | Free | Up to `3` apps | Full update support, `1` platform per app |
+| **Tier 2** | \$5 / month | Up to `5` apps | Full update support, Windows + macOS + Linux + Android + iOS _(includes notice on macOS/iOS runner capacity issues)_ |
+| **Tier 3** | \$10 / month | Up to `10` apps | Same full multi-platform support as Tier 2 |
 
 ## See it in action
 
