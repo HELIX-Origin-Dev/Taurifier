@@ -8,8 +8,8 @@
   "featured": true,
   "docs_title": "Taurifier Docs",
   "docs_url": "https://taurifier.helix-origin.club/",
-  "icon": ".github/branding/logo/png/taurifier-256x256-dark.png",
-  "icon_light": ".github/branding/logo/png/taurifier-256x256-dark.png",
+  "icon": ".github/branding/logo/png/taurifier-256x256.png",
+  "icon_light": ".github/branding/logo/png/taurifier-256x256.png",
   "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
   "preview_image_light": ".github/branding/social/github-social-preview-1280x640-dark.png",
   "platforms": [
