@@ -6,7 +6,7 @@ Native web-to-app builder and scaffolding toolkit for Tauri v2 (native Rust buil
 
 | Area | Current State | Notes |
 | --- | --- | --- |
-| Latest Release | `54.0.0` (`54.0.1-rc.2` in flight) | Native Rust builder (`builder/`) via `@helix-origin-dev/taurifier` wrapper + per-platform binaries |
+| Latest Release | `54.0.1` | Native Rust builder (`builder/`) via `@helix-origin-dev/taurifier` wrapper + per-platform binaries |
 | Engine | ✅ Live | Native Tauri v2 webviews (WebView2 / WKWebView / WebKitGTK), stock platform UA |
 | Builder & API | ✅ Live | Native Rust builder (`taurifier-builder`) + thin Node wrapper (`node-wrapper/`); plain Tauri `--config` merge semantics |
 | Template System | ✅ Live | Unified `template/` root (`template/app/` Rust core + `template/frameworks/<name>/`) |
@@ -47,10 +47,14 @@ flowchart LR
 | --- | --- | --- | --- |
 | Builder Fixes Release | `53.3.0` | Shipped | Node 24 LTS floor, plain `--config` merge, user-owned Rust/npm homes, unified `template/`, `.npmrc` scaffold wiring |
 | Native Rust Builder | `54.0.0` | Shipped | Native Rust builder (`builder/`) shipped via the thin Node wrapper package (`node-wrapper/`) with bundled per-platform binaries and `template/app`; classic positional CLI forms retained |
-| Patch Fix Release | `54.0.1-rc.2` | In flight | Linux display-name sanitization preserves spaces for `.desktop` and Wayland `app_id` matching |
-| Tauri v3 Migration | `55.x` | Expected | Track Tauri v3 API, AGP, and template changes once released |
+| Patch Fix Release | `54.0.1` | Shipped | Linux display-name sanitization preserves spaces for `.desktop` and Wayland `app_id` matching |
+| Tauri-Native CLI | `55.x` | Planned | Drop `--scaffold`; keep upstream Tauri commands (`init`, `dev`, `build`, `icon`, `info`, `android`, `ios`, `signer`, `add`, `plugin`, `migrate`, `completions`) as verbatim pass-throughs; add dedicated `taurifier wrap <url>` for web-wrapper creation |
+| Tauri v3 Migration | `56.x` | Expected | Track Tauri v3 API, AGP, and template changes once released |
 
 - **Current (`54.x`):**
   - Native Rust builder (`builder/`) and thin Node wrapper (`node-wrapper/`) share the same toolchain and runtime as Tauri itself, with opt-in companion crate support (`--crate <id>`) and preserved Linux display names.
-- **Next Major (`55.x`):**
-  - Adopt Tauri v3 (`55.x`) in step with upstream releases while keeping downstream upgrade paths predictable.
+- **Next Major (`55.x` — Tauri-Native CLI):**
+  - Drop `--scaffold` and forward Tauri's own native commands (`init`, `dev`, `build`, `icon`, `info`, `android`, `ios`, `signer`, `add`, `plugin`, `migrate`, `completions`) verbatim with full upstream flag support.
+  - Introduce `taurifier wrap <url>` as the dedicated web-wrapper creation command (with `--catalogue`, `--crate`, `--inject`, `--adguard`, and wrapper options), keeping Taurifier-only commands limited to capabilities Tauri does not provide (`resolve`, `normalize`, `sanitize`, `crates`, `catalogue`).
+- **Following Major (`56.x` — Tauri v3):**
+  - Adopt Tauri v3 (`56.x`) in step with upstream releases while keeping downstream upgrade paths predictable.
