@@ -1,7 +1,10 @@
 # Taurifier
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/branding/banners/readme-banner-1280x320-dark.stamped.png" alt="Taurifier Banner" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/branding/banners/readme-banner-1280x320-light.stamped.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier/main/.github/branding/banners/readme-banner-1280x320-dark.stamped.png" alt="Taurifier Banner" width="100%">
+  </picture>
 </p>
 
 <p>

@@ -4,6 +4,16 @@ All notable changes to **Taurifier** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [54.0.4] - 2026-12-26
+
+### Added
+
+- **Package-registry README (`node-wrapper/README.md`):** dedicated changelog-focused README for GitHub Packages using a plain raw `<img>` banner (so the banner renders without `<picture>` stripping), auto-populated with the matching version's notes from `CHANGELOG.md` during `scripts/release/assemble-wrapper.sh`.
+
+### Restored
+
+- **Repo root `README.md`:** restored `<picture>`/`<source>` light/dark banner switching on GitHub, isolated from the published package tarball README.
+
 ## [54.0.3] - 2026-12-26
 
 ### Changed
