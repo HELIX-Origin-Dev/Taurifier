@@ -201,7 +201,7 @@ mod tests {
         let runtime_opts =
             fs::read_to_string(out.join("src-tauri/taurifier-options.json")).expect("read opts");
         assert!(runtime_opts.contains("\"targetUrl\": \"https://example.com/\""));
-        assert!(runtime_opts.contains("\"name\": \"PipelineDemo\""));
+        assert!(runtime_opts.contains("\"name\": \"Pipeline Demo\""));
         let _ = fs::remove_dir_all(&out);
     }
 }

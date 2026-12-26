@@ -280,7 +280,7 @@ mod tests {
         };
         let (app, warnings) = resolve_app_options(raw).expect("resolve");
         assert_eq!(app.packager.target_url, "https://example.com/");
-        assert_eq!(app.packager.name.as_deref(), Some("MyApp"));
+        assert_eq!(app.packager.name.as_deref(), Some("My App"));
         assert_eq!(
             app.taurifier.protocol,
             Some(vec!["myapp".to_string(), "my-other".to_string()])
