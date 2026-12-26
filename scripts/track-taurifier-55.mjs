@@ -15,9 +15,12 @@
  *   node scripts/track-taurifier-55.mjs [--dry-run]
  */
 const REPO = process.env.TRACKER_REPO || 'HELIX-Origin-Dev/Taurifier';
+const BASE_BRANCH = process.env.BASE_BRANCH || 'main';
 const TRACK_BRANCH = process.env.TRACK_BRANCH || 'v55.x';
 const ISSUE_TITLE = '🚀 Taurifier 55.x — Tauri-Native CLI & wrap Command Tracker';
 const COMMITS_API = `https://api.github.com/repos/${REPO}/commits?sha=${encodeURIComponent(TRACK_BRANCH)}&per_page=30`;
+const COMPARE_API = `https://api.github.com/repos/${REPO}/compare/${encodeURIComponent(BASE_BRANCH)}...${encodeURIComponent(TRACK_BRANCH)}`;
+const CONTENTS_API = `https://api.github.com/repos/${REPO}/contents`;
 const ISSUE_API = `https://api.github.com/repos/${REPO}/issues`;
 const SHA_MARKER_RE = /<!--\s*TAURIFIER_55_LAST_SHA:([a-f0-9]{7,40})\s*-->/;
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -156,19 +159,51 @@ function buildWorkstreamBody(ws, parentNumber) {
   ].join('\n');
 }
 
-function buildProgressComment(newCommits) {
+function buildProgressComment(newCommits, compare, audit) {
   const today = new Date().toISOString().slice(0, 10);
   const lines = [
-    `## 🛠️ Progress Update on \`${TRACK_BRANCH}\` (\`${today}\`)`,
+    `## 🛠️ Daily Code Evaluation — \`${BASE_BRANCH}...${TRACK_BRANCH}\` (\`${today}\`)`,
     '',
-    `- **New commits recorded:** \`${newCommits.length}\``,
+    '### 📊 Branch Comparison',
     '',
-    '### 📝 Commits',
+    '| Metric | Value |',
+    '| --- | --- |',
+    `| Commits ahead of \`${BASE_BRANCH}\` | \`${compare.aheadBy}\` |`,
+    `| Commits behind \`${BASE_BRANCH}\` | \`${compare.behindBy}\` |`,
+    `| Files changed vs \`${BASE_BRANCH}\` | \`${compare.filesChanged}\` |`,
+    `| New commits since last check | \`${newCommits.length}\` |`,
     '',
-    ...newCommits.slice(0, 20).map((c) => `- \`${c.date}\` [\`${c.shortSha}\`](${c.url}) — ${c.title}`),
+    '### 🔍 Code Audit (Needed vs Completed on `' + TRACK_BRANCH + '`)',
+    '',
+    '| Requirement | Status | Evidence |',
+    '| --- | --- | --- |',
+    ...audit.map((row) => `| ${row.label} | ${row.done ? '✅ Done' : '⏳ Needed'} | ${row.evidence} |`),
+    '',
   ];
-  if (newCommits.length > 20) {
-    lines.push(`- _…and ${newCommits.length - 20} more commit(s)._`);
+
+  if (compare.files.length > 0) {
+    lines.push('### 📂 Changed Files');
+    lines.push('');
+    for (const f of compare.files.slice(0, 20)) {
+      lines.push(`- \`${f.status}\` \`${f.filename}\` (+\`${f.additions}\` / -\`${f.deletions}\`)`);
+    }
+    if (compare.files.length > 20) {
+      lines.push(`- _…and ${compare.files.length - 20} more file(s)._`);
+    }
+    lines.push('');
+  }
+
+  lines.push('### 📝 Commits');
+  lines.push('');
+  if (newCommits.length === 0) {
+    lines.push(`- _No new commits on \`${TRACK_BRANCH}\` since last check._`);
+  } else {
+    for (const c of newCommits.slice(0, 20)) {
+      lines.push(`- \`${c.date}\` [\`${c.shortSha}\`](${c.url}) — ${c.title}`);
+    }
+    if (newCommits.length > 20) {
+      lines.push(`- _…and ${newCommits.length - 20} more commit(s)._`);
+    }
   }
   return lines.join('\n');
 }
@@ -180,6 +215,70 @@ async function fetchJson(url, opts = {}) {
     throw new Error(`HTTP ${res.status} ${res.statusText} for ${url}${body ? `: ${body.slice(0, 200)}` : ''}`);
   }
   return res.json();
+}
+
+async function fetchBranchCompare() {
+  const data = await fetchJson(COMPARE_API);
+  const files = Array.isArray(data.files) ? data.files : [];
+  return {
+    aheadBy: Number(data.ahead_by ?? 0),
+    behindBy: Number(data.behind_by ?? 0),
+    filesChanged: files.length,
+    files: files.map((f) => ({
+      filename: String(f.filename ?? ''),
+      status: String(f.status ?? 'modified'),
+      additions: Number(f.additions ?? 0),
+      deletions: Number(f.deletions ?? 0),
+    })),
+  };
+}
+
+async function fetchRepoText(filePath, ref) {
+  try {
+    const data = await fetchJson(`${CONTENTS_API}/${filePath}?ref=${encodeURIComponent(ref)}`);
+    if (!data.content) return '';
+    return Buffer.from(data.content, 'base64').toString('utf8');
+  } catch {
+    return '';
+  }
+}
+
+async function evaluateCode(ref) {
+  const [mainRs, cliRs, executeRs, cliRefMd] = await Promise.all([
+    fetchRepoText('builder/src/main.rs', ref),
+    fetchRepoText('builder/src/options/cli.rs', ref),
+    fetchRepoText('builder/src/build/execute.rs', ref),
+    fetchRepoText('portal/_docs/user/cli-reference.md', ref),
+  ]);
+
+  const hasScaffold = mainRs.includes('"--scaffold"') || cliRs.includes('"--scaffold"');
+  const hasWrapCmd = /\b"wrap"\b/.test(mainRs);
+  const nativeCmds = ['init', 'dev', 'build', 'icon', 'info', 'android', 'ios', 'signer', 'add', 'plugin', 'migrate', 'completions'];
+  const forwardedCount = nativeCmds.filter((cmd) => new RegExp(`"${cmd}"`).test(mainRs) || new RegExp(`"${cmd}"`).test(executeRs)).length;
+  const docsMentionWrap = /\btaurifier wrap\b/.test(cliRefMd);
+
+  return [
+    {
+      label: 'Remove `--scaffold` from Rust CLI',
+      done: !hasScaffold,
+      evidence: hasScaffold ? '`--scaffold` still present in `builder/src/main.rs` / `cli.rs`' : 'Removed from parser & usage',
+    },
+    {
+      label: 'Add `taurifier wrap <url>` command',
+      done: hasWrapCmd,
+      evidence: hasWrapCmd ? 'Found `"wrap"` dispatch in `builder/src/main.rs`' : 'Not yet present in `builder/src/main.rs`',
+    },
+    {
+      label: 'Forward native `cargo tauri` subcommands verbatim',
+      done: forwardedCount === nativeCmds.length,
+      evidence: `Matched \`${forwardedCount}/${nativeCmds.length}\` upstream subcommand names in \`builder/src/\``,
+    },
+    {
+      label: 'Update `portal/_docs/user/cli-reference.md` for `55.x`',
+      done: docsMentionWrap,
+      evidence: docsMentionWrap ? 'Documents `taurifier wrap`' : 'Still documents `54.x` flags',
+    },
+  ];
 }
 
 async function fetchCommits() {
@@ -241,7 +340,11 @@ async function ensureWorkstreamSubIssues(parentNumber, existingSubIssues) {
 }
 
 async function main() {
-  const commits = await fetchCommits();
+  const [commits, compare, audit] = await Promise.all([
+    fetchCommits(),
+    fetchBranchCompare(),
+    evaluateCode(TRACK_BRANCH),
+  ]);
   if (commits.length === 0) {
     console.log('No commits returned.');
     return;
@@ -251,9 +354,12 @@ async function main() {
 
   if (!existing) {
     const body = buildParentIssueBody(latestSha);
+    const seedComment = buildProgressComment([], compare, audit);
     if (DRY_RUN) {
       console.log(`[DRY-RUN] Would create parent issue "${ISSUE_TITLE}" in ${REPO}`);
       console.log(body);
+      console.log('\n--- Seed Evaluation Comment ---\n');
+      console.log(seedComment);
       console.log('\n--- Planned Workstream Sub-Issues ---\n');
       for (const ws of WORKSTREAMS) console.log(`- ${ws.title}`);
       return;
@@ -261,6 +367,10 @@ async function main() {
     const created = await fetchJson(ISSUE_API, {
       method: 'POST',
       body: JSON.stringify({ title: ISSUE_TITLE, body }),
+    });
+    await fetchJson(`${ISSUE_API}/${created.number}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ body: seedComment }),
     });
     const attached = await ensureWorkstreamSubIssues(created.number, []);
     console.log(`Created parent issue #${created.number} (${created.html_url}) with ${attached} sub-issue(s).`);
@@ -275,20 +385,20 @@ async function main() {
   const idx = lastSha ? commits.findIndex((c) => c.sha.startsWith(lastSha)) : 5;
   const newCommits = idx === -1 ? commits : commits.slice(0, idx);
 
-  if (newCommits.length === 0) {
+  if (newCommits.length === 0 && compare.aheadBy === 0 && !DRY_RUN) {
     console.log(
-      `Issue #${existing.number} is up to date (last SHA ${lastSha.slice(0, 7)}, ${attached} new sub-issue(s)).`
+      `Issue #${existing.number} is up to date (last SHA ${lastSha.slice(0, 7)}, ${TRACK_BRANCH} has 0 commits ahead of ${BASE_BRANCH}, ${attached} new sub-issue(s)).`
     );
     return;
   }
 
-  const comment = buildProgressComment(newCommits);
+  const comment = buildProgressComment(newCommits, compare, audit);
   const updatedBody = match
     ? existing.body.replace(SHA_MARKER_RE, `<!-- TAURIFIER_55_LAST_SHA:${latestSha} -->`)
     : `${existing.body ?? ''}\n\n<!-- TAURIFIER_55_LAST_SHA:${latestSha} -->`;
 
   if (DRY_RUN) {
-    console.log(`[DRY-RUN] Would comment on issue #${existing.number} with ${newCommits.length} new commit(s):`);
+    console.log(`[DRY-RUN] Would comment on issue #${existing.number} (${compare.aheadBy} ahead, ${newCommits.length} new):`);
     console.log(comment);
     return;
   }
