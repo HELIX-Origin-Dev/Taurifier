@@ -2,6 +2,7 @@
 
 pub mod decode;
 pub mod engine;
+pub mod fetch;
 pub mod model;
 
 pub use decode::{
@@ -12,4 +13,5 @@ pub use engine::{
     build_candidate_urls, fetch_icons_index, is_allowed_final_host, load_icons_index_from_file,
     match_definition,
 };
+pub use fetch::{resolve_live_icon, validate_icon_candidate, IconFormat, ResolvedIcon};
 pub use model::{IconDefinition, IconEngineConfig, IconStatus, IconsIndex};

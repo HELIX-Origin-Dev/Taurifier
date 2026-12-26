@@ -317,7 +317,10 @@ pub fn stamp_generic_installer_defaults(tauri_conf: &mut Value) {
     }
 }
 
-/// Recursively copies a template directory into `dest`.
+const EXCLUDED_TEMPLATE_DIRS: &[&str] = &["node_modules", "target", "gen", ".git"];
+
+/// Recursively copies a template directory into `dest`, skipping generated
+/// build/VCS directories (`node_modules`, `target`, `gen`, `.git`).
 pub fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<(), String> {
     fs::create_dir_all(dest)
         .map_err(|err| format!("Failed creating {}: {err}", dest.display()))?;
@@ -325,11 +328,17 @@ pub fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<(), String> {
         fs::read_dir(src).map_err(|err| format!("Failed reading {}: {err}", src.display()))?
     {
         let entry = entry.map_err(|err| format!("Failed reading dir entry: {err}"))?;
+        let name = entry.file_name();
         let file_type = entry
             .file_type()
             .map_err(|err| format!("Failed statting {}: {err}", entry.path().display()))?;
-        let dest_path = dest.join(entry.file_name());
+        let dest_path = dest.join(&name);
         if file_type.is_dir() {
+            if let Some(dir_name) = name.to_str() {
+                if EXCLUDED_TEMPLATE_DIRS.contains(&dir_name) {
+                    continue;
+                }
+            }
             copy_dir_recursive(&entry.path(), &dest_path)?;
         } else {
             fs::copy(entry.path(), &dest_path).map_err(|err| {

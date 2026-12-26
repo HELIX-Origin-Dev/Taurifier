@@ -9,9 +9,9 @@ use std::process;
 
 use serde_json::Value;
 use taurifier_builder::build::{
-    apply_bundle_targets, copy_dir_recursive, deep_merge_json, derive_identifier,
-    is_tauri_project_dir, run_tauri_build, stamp_generic_installer_defaults,
-    BuildInvocationOptions,
+    apply_bundle_targets, build_inject_script, copy_dir_recursive, deep_merge_json,
+    derive_identifier, is_tauri_project_dir, run_tauri_build, stamp_adguard_files,
+    stamp_generic_installer_defaults, BuildInvocationOptions,
 };
 use taurifier_builder::catalog::{
     fetch_and_apply_feature_overlays, fetch_feature, fetch_profile,
@@ -26,11 +26,11 @@ fn print_usage() {
         "taurifier {} (native Rust builder)\n\
 Usage:\n\
   taurifier --version\n\
-  taurifier --platform-info\n\
-  taurifier --normalize-url <url>\n\
-  taurifier --sanitize-name <name> [platform]\n\
-  taurifier --scaffold <out-dir> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--param KEY=VALUE]... [--config <tauri-merge.json>] [--targets <csv>]\n\
-  taurifier --build <project-dir> [--targets <csv>] [--debug] [--dry-run]",
+  taurifier --info\n\
+  taurifier --normalize <url>\n\
+  taurifier --sanitize <name> [platform]\n\
+  taurifier --scaffold <out> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--inject <file>]... [--adguard <file>]... [--param KEY=VALUE]... [--config <file>] [--targets <csv>]\n\
+  taurifier --build <dir> [--targets <csv>] [--debug] [--dry-run]",
         BUILDER_VERSION
     );
 }
@@ -49,6 +49,8 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
     let mut target_url: Option<String> = None;
     let mut catalogue_id: Option<String> = None;
     let mut features: Vec<String> = Vec::new();
+    let mut inject_files: Vec<PathBuf> = Vec::new();
+    let mut adguard_files: Vec<PathBuf> = Vec::new();
     let mut params: BTreeMap<String, String> = BTreeMap::new();
     let mut config_path: Option<PathBuf> = None;
     let mut bundle_targets: Option<String> = None;
@@ -60,9 +62,11 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
             "--scaffold" => out_dir = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
             "--template" => template_path = PathBuf::from(parse_flag_value(args, &mut idx, flag)?),
             "--name" => name = Some(parse_flag_value(args, &mut idx, flag)?),
-            "--url" | "--target-url" => target_url = Some(parse_flag_value(args, &mut idx, flag)?),
+            "--url" => target_url = Some(parse_flag_value(args, &mut idx, flag)?),
             "--catalogue" | "--catalog" => catalogue_id = Some(parse_flag_value(args, &mut idx, flag)?),
             "--feature" => features.push(parse_flag_value(args, &mut idx, flag)?),
+            "--inject" => inject_files.push(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
+            "--adguard" => adguard_files.push(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
             "--config" => config_path = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
             "--targets" => bundle_targets = Some(parse_flag_value(args, &mut idx, flag)?),
             "--param" => {
@@ -77,7 +81,7 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
         idx += 1;
     }
 
-    let out = out_dir.ok_or_else(|| "Missing <out-dir> after --scaffold.".to_string())?;
+    let out = out_dir.ok_or_else(|| "Missing <out> after --scaffold.".to_string())?;
     if !template_path.is_dir() {
         return Err(format!("Template not found: {}", template_path.display()));
     }
@@ -136,6 +140,17 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
     fs::write(&conf_path, formatted)
         .map_err(|err| format!("Failed writing {}: {err}", conf_path.display()))?;
 
+    // Bundle local --inject scripts/styles and --adguard filter files when supplied.
+    if !inject_files.is_empty() {
+        let script = build_inject_script(&inject_files)?;
+        fs::write(out.join("src-tauri/inject.js"), script)
+            .map_err(|err| format!("Failed writing src-tauri/inject.js: {err}"))?;
+    }
+    if !adguard_files.is_empty() {
+        let url_for_rules = target_url.as_deref().unwrap_or("");
+        stamp_adguard_files(&adguard_files, url_for_rules, &out)?;
+    }
+
     // Online catalogue store lookup for opt-in feature packs by name.
     for feature_id in &features {
         let manifest = fetch_feature(feature_id)?;
@@ -166,7 +181,7 @@ fn run_build(args: &[String]) -> Result<(), String> {
         idx += 1;
     }
 
-    let dir = project_dir.ok_or_else(|| "Missing <project-dir> after --build.".to_string())?;
+    let dir = project_dir.ok_or_else(|| "Missing <dir> after --build.".to_string())?;
     if !is_tauri_project_dir(&dir) {
         return Err(format!(
             "Not a Taurifier/Tauri project directory (missing src-tauri/tauri.conf.json): {}",
@@ -203,16 +218,16 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{BUILDER_VERSION}");
             Ok(())
         }
-        Some("--platform-info") => {
+        Some("--info") => {
             let platform = infer_platform()?;
             let arch = infer_arch()?;
             println!(r#"{{"platform":"{platform}","arch":"{arch}"}}"#);
             Ok(())
         }
-        Some("--normalize-url") => {
+        Some("--normalize") => {
             let raw = args
                 .get(1)
-                .ok_or_else(|| "Missing <url> argument after --normalize-url.".to_string())?;
+                .ok_or_else(|| "Missing <url> argument after --normalize.".to_string())?;
             let (normalized, warning) = normalize_url(raw)?;
             if let Some(msg) = warning {
                 eprintln!("WARN: {msg}");
@@ -220,10 +235,10 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{normalized}");
             Ok(())
         }
-        Some("--sanitize-name") => {
+        Some("--sanitize") => {
             let raw = args
                 .get(1)
-                .ok_or_else(|| "Missing <name> argument after --sanitize-name.".to_string())?;
+                .ok_or_else(|| "Missing <name> argument after --sanitize.".to_string())?;
             let platform = args.get(2).map(String::as_str);
             let (name, warning) = sanitize_filename(platform, raw);
             if let Some(msg) = warning {

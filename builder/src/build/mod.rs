@@ -1,8 +1,9 @@
 //! Pure preparation helpers, template staging, `tauri.conf.json` merging,
-//! and `cargo tauri build` execution.
+//! options/inject/adguard stamping, and `cargo tauri build` execution.
 
 pub mod execute;
 pub mod prepare;
+pub mod stamp;
 
 pub use execute::{
     is_tauri_project_dir, plan_tauri_build_command, resolve_tauri_command, run_tauri_build,
@@ -13,3 +14,4 @@ pub use prepare::{
     normalize_app_name, parse_adguard_rules, rust_raw_string_literal, slugify_binary_name,
     stamp_generic_installer_defaults, ParsedAdguardRules,
 };
+pub use stamp::{build_inject_script, pick_taurifier_options_json, stamp_adguard_files};
