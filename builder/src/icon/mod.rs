@@ -6,7 +6,7 @@ pub mod engine;
 pub mod fetch;
 pub mod model;
 
-pub use convert::convert_raster_to_png;
+pub use convert::{convert_raster_to_png, convert_svg_to_png};
 pub use decode::{
     decode_ico_bmp_frame, detect_convertible_raster, is_parked_body, is_parked_host, is_svg,
     largest_ico_png, png_dims, registrable_domain, RgbaFrame,
