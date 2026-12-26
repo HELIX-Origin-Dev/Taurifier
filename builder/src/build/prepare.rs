@@ -319,6 +319,47 @@ pub fn stamp_generic_installer_defaults(tauri_conf: &mut Value) {
 
 const EXCLUDED_TEMPLATE_DIRS: &[&str] = &["node_modules", "target", "gen", ".git"];
 
+/// Stamps Tauri v2 installer language configuration (`bundle.windows.nsis.languages`
+/// and `displayLanguageSelector`) from a comma-separated `--lang` value.
+/// Individual custom `maint*` LangStrings can still be overridden per language
+/// via Tauri's `bundle.windows.nsis.customLanguageFiles`.
+pub fn stamp_installer_languages(tauri_conf: &mut Value, raw_languages: &str) {
+    let langs: Vec<String> = raw_languages
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    if langs.is_empty() {
+        return;
+    }
+    let Some(obj) = tauri_conf.as_object_mut() else {
+        return;
+    };
+    let bundle = obj
+        .entry("bundle")
+        .or_insert_with(|| Value::Object(Map::new()));
+    let Some(bundle_obj) = bundle.as_object_mut() else {
+        return;
+    };
+    let windows = bundle_obj
+        .entry("windows")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Some(win_obj) = windows.as_object_mut() {
+        let nsis = win_obj
+            .entry("nsis")
+            .or_insert_with(|| Value::Object(Map::new()));
+        if let Some(nsis_obj) = nsis.as_object_mut() {
+            let show_selector = langs.len() > 1;
+            let values = langs.into_iter().map(Value::String).collect();
+            nsis_obj.insert("languages".to_string(), Value::Array(values));
+            nsis_obj
+                .entry("displayLanguageSelector")
+                .or_insert(Value::Bool(show_selector));
+        }
+    }
+}
+
 /// Recursively copies a template directory into `dest`, skipping generated
 /// build/VCS directories (`node_modules`, `target`, `gen`, `.git`).
 pub fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<(), String> {
@@ -432,6 +473,20 @@ mod tests {
         assert_eq!(
             conf["bundle"]["linux"]["deb"]["postInstallScript"],
             "linux/postinst.sh"
+        );
+    }
+
+    #[test]
+    fn stamps_installer_languages_and_selector() {
+        let mut conf = json!({ "productName": "Demo" });
+        stamp_installer_languages(&mut conf, "English, Spanish, French");
+        assert_eq!(
+            conf["bundle"]["windows"]["nsis"]["languages"],
+            json!(["English", "Spanish", "French"])
+        );
+        assert_eq!(
+            conf["bundle"]["windows"]["nsis"]["displayLanguageSelector"],
+            json!(true)
         );
     }
 }

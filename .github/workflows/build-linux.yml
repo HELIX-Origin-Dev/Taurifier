@@ -1,0 +1,60 @@
+# Dedicated Linux native binary build workflow for Taurifier 54.x.
+# Invoked only from main/tag release orchestration or manual dispatch —
+# never produces releases from side branches.
+
+name: Build Linux
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or tag to build"
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: Build Linux binary
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build release binary
+        run: cargo build --manifest-path builder/Cargo.toml --release --target ${{ matrix.target }}
+      - name: Package artifact and checksum
+        run: |
+          mkdir -p dist
+          cp builder/target/${{ matrix.target }}/release/taurifier dist/taurifier-linux-${{ matrix.arch }}
+          chmod +x dist/taurifier-linux-${{ matrix.arch }}
+          sha256sum dist/taurifier-linux-${{ matrix.arch }} > dist/taurifier-linux-${{ matrix.arch }}.sha256
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: taurifier-linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error

@@ -14,7 +14,7 @@ use crate::options::{AppOptions, StringOrList};
 
 use super::prepare::{
     apply_bundle_targets, copy_dir_recursive, deep_merge_json, derive_identifier,
-    stamp_generic_installer_defaults,
+    stamp_generic_installer_defaults, stamp_installer_languages,
 };
 use super::stamp::{build_inject_script, pick_taurifier_options_json, stamp_adguard_files};
 
@@ -84,6 +84,10 @@ pub fn prepare_project(req: &PrepareRequest<'_>) -> Result<PrepareReport, String
 
     if let Some(targets) = req.options.packager.bundle_targets.as_deref() {
         apply_bundle_targets(&mut tauri_conf, targets);
+    }
+
+    if let Some(lang_csv) = req.options.taurifier.lang.as_deref() {
+        stamp_installer_languages(&mut tauri_conf, lang_csv);
     }
 
     let formatted_conf = serde_json::to_string_pretty(&tauri_conf)
