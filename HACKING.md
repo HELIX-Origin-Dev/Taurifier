@@ -43,7 +43,7 @@ Useful env knobs while developing:
 
 - `TAURIFIER_CACHE_DIR` — shared cache root (default `~/.cache/taurifier/`).
 - `CARGO_TARGET_DIR` — override cargo's target dir (default: the template's own `src-tauri/target`).
-- `CARGO_BUILD_JOBS` — parallelism cap (the dev box has ~3.7 GB RAM; `2` is safe there).
+- `CARGO_BUILD_JOBS` — parallelism cap for memory-constrained environments.
 
 ## Template development
 
