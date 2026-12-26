@@ -1,0 +1,281 @@
+# Pre-release workflow for Taurifier (alpha / beta / rc tags).
+# Publishes GitHub pre-releases (never Latest), reuses the dedicated
+# per-platform build-{linux,macos,windows}.yml workflows with arch-aware
+# missing-asset detection, attaches every binary that succeeds even if one
+# runner cancels, and auto-retries up to 3 attempts on cancelled legs only.
+# Never publishes to GitHub Packages (stable tags in release.yml own that).
+name: Pre-release
+run-name: "Pre-release · ${{ github.event_name }} · ${{ inputs.tag || github.ref_name }}"
+
+on:
+  push:
+    tags:
+      - 'v*.*.*-alpha.*'
+      - 'v*.*.*-beta.*'
+      - 'v*.*.*-rc.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Pre-release tag (e.g. v54.0.5-rc.1)'
+        required: true
+        type: string
+      attempt:
+        description: 'Auto-retry attempt counter (internal; max 3)'
+        required: false
+        default: '1'
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pre-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish GitHub Pre-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      - name: Render release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          BASE_VER="${VERSION%%-*}"
+          SECTION="$(awk -v ver="$BASE_VER" '
+            index($0, "## [" ver "]") == 1 { flag=1; next }
+            flag && index($0, "## [") == 1 { exit }
+            flag { print }
+          ' CHANGELOG.md)"
+          {
+            echo "# Taurifier $TAG (Pre-release)"
+            echo ""
+            echo "Pre-release verification build for \`$TAG\`. Not marked as Latest."
+            echo ""
+            echo "## 📝 Changes"
+            echo ""
+            if [ -n "$SECTION" ]; then
+              printf '%s\n' "$SECTION"
+            else
+              echo "_See CHANGELOG.md for details._"
+            fi
+          } > .release-notes.md
+      - name: Create GitHub Pre-release (if missing)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Pre-release $TAG already exists — leaving notes untouched."
+          else
+            gh release create "$TAG" --repo "${{ github.repository }}" \
+              --title "Taurifier $TAG" \
+              --prerelease \
+              --notes-file .release-notes.md
+          fi
+
+  detect-missing:
+    name: Detect missing platform/arch binaries
+    needs: [publish]
+    runs-on: ubuntu-latest
+    outputs:
+      need_linux: ${{ steps.check.outputs.need_linux }}
+      linux_arches: ${{ steps.check.outputs.linux_arches }}
+      need_macos: ${{ steps.check.outputs.need_macos }}
+      macos_arches: ${{ steps.check.outputs.macos_arches }}
+      need_windows: ${{ steps.check.outputs.need_windows }}
+      windows_arches: ${{ steps.check.outputs.windows_arches }}
+    steps:
+      - name: Check already-attached release assets
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          has_asset() { printf '%s\n' "$EXISTING" | grep -Fxq "$1"; }
+          for plat in linux macos windows; do
+            arches=""
+            case "$plat" in
+              linux)
+                has_asset taurifier-linux-x64 || arches="${arches}x64,"
+                has_asset taurifier-linux-arm64 || arches="${arches}arm64,"
+                ;;
+              macos)
+                has_asset taurifier-darwin-x64 || arches="${arches}x64,"
+                has_asset taurifier-darwin-arm64 || arches="${arches}arm64,"
+                ;;
+              windows)
+                has_asset taurifier-win32-x64.exe || arches="${arches}x64,"
+                has_asset taurifier-win32-arm64.exe || arches="${arches}arm64,"
+                ;;
+            esac
+            arches="${arches%,}"
+            if [ -n "$arches" ]; then
+              echo "need_${plat}=true" >> "$GITHUB_OUTPUT"
+              echo "${plat}_arches=${arches}" >> "$GITHUB_OUTPUT"
+            else
+              echo "need_${plat}=false" >> "$GITHUB_OUTPUT"
+              echo "${plat}_arches=" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+  build-linux:
+    name: Build Linux binaries
+    needs: [publish, detect-missing]
+    if: needs.detect-missing.outputs.need_linux == 'true'
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      arches: ${{ needs.detect-missing.outputs.linux_arches }}
+    permissions:
+      contents: read
+
+  build-macos:
+    name: Build macOS binaries
+    needs: [publish, detect-missing]
+    if: needs.detect-missing.outputs.need_macos == 'true'
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      arches: ${{ needs.detect-missing.outputs.macos_arches }}
+    permissions:
+      contents: read
+
+  build-windows:
+    name: Build Windows binaries
+    needs: [publish, detect-missing]
+    if: needs.detect-missing.outputs.need_windows == 'true'
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      arches: ${{ needs.detect-missing.outputs.windows_arches }}
+    permissions:
+      contents: read
+
+  package:
+    name: Attach available pre-release binaries and wrapper tarball
+    needs: [publish, build-linux, build-macos, build-windows]
+    if: always() && needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      all_present: ${{ steps.pack.outputs.all_present }}
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout pre-release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Download available Rust binary artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: taurifier-*
+          path: artifacts
+      - name: Attach available binaries and pack wrapper when complete
+        id: pack
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          EXPECTED=(
+            taurifier-linux-x64
+            taurifier-linux-arm64
+            taurifier-darwin-x64
+            taurifier-darwin-arm64
+            taurifier-win32-x64.exe
+            taurifier-win32-arm64.exe
+          )
+          ASSETS=()
+          MISSING=()
+          for bin in "${EXPECTED[@]}"; do
+            found="$(find artifacts -type f -name "$bin" | head -n 1 || true)"
+            if [ -z "$found" ]; then
+              mkdir -p "artifacts/existing"
+              if gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$bin" --dir "artifacts/existing" --clobber 2>/dev/null; then
+                found="artifacts/existing/$bin"
+              fi
+            fi
+            if [ -n "$found" ] && [ -f "$found" ]; then
+              cp "$found" "./$bin"
+              ASSETS+=("./$bin")
+              case "$bin" in
+                taurifier-linux-x64) mkdir -p artifacts/taurifier-linux-x64 && cp "$found" artifacts/taurifier-linux-x64/ ;;
+                taurifier-linux-arm64) mkdir -p artifacts/taurifier-linux-arm64 && cp "$found" artifacts/taurifier-linux-arm64/ ;;
+                taurifier-darwin-x64) mkdir -p artifacts/taurifier-darwin-x64 && cp "$found" artifacts/taurifier-darwin-x64/ ;;
+                taurifier-darwin-arm64) mkdir -p artifacts/taurifier-darwin-arm64 && cp "$found" artifacts/taurifier-darwin-arm64/ ;;
+                taurifier-win32-x64.exe) mkdir -p artifacts/taurifier-win32-x64 && cp "$found" artifacts/taurifier-win32-x64/ ;;
+                taurifier-win32-arm64.exe) mkdir -p artifacts/taurifier-win32-arm64 && cp "$found" artifacts/taurifier-win32-arm64/ ;;
+              esac
+            else
+              MISSING+=("$bin")
+            fi
+          done
+          if [ "${#MISSING[@]}" -eq 0 ]; then
+            bash scripts/release/assemble-wrapper.sh artifacts
+            (cd node-wrapper && npm pack)
+            mv node-wrapper/*.tgz taurifier.tgz
+            ASSETS+=("./taurifier.tgz")
+            echo "all_present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "WARNING: missing binary artifact(s): ${MISSING[*]} — attaching available assets only."
+            echo "all_present=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "No binary artifacts available to attach."
+            exit 1
+          fi
+          SUM_FILES=()
+          for a in "${ASSETS[@]}"; do SUM_FILES+=("${a#./}"); done
+          sha256sum "${SUM_FILES[@]}" > SHA256SUMS.txt
+          gh release upload "$TAG" "${ASSETS[@]}" SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
+
+  auto-retry:
+    name: Auto-retry pre-release on cancelled runner leg
+    needs: [publish, build-linux, build-macos, build-windows, package]
+    if: >-
+      always() &&
+      needs.publish.result == 'success' &&
+      needs.package.outputs.all_present != 'true' &&
+      (needs.build-linux.result == 'cancelled' || needs.build-macos.result == 'cancelled' || needs.build-windows.result == 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Re-dispatch pre-release workflow if attempts remain (max 3)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+        run: |
+          set -euo pipefail
+          CURRENT="${ATTEMPT:-1}"
+          MAX_ATTEMPTS=3
+          if [ "$CURRENT" -ge "$MAX_ATTEMPTS" ]; then
+            echo "Reached max auto-retry attempts ($MAX_ATTEMPTS) for $TAG — stopping."
+            exit 0
+          fi
+          NEXT=$((CURRENT + 1))
+          echo "Runner capacity cancel detected on $TAG (attempt $CURRENT/$MAX_ATTEMPTS) — dispatching attempt $NEXT..."
+          gh workflow run pre-release.yml \
+            --repo "${{ github.repository }}" \
+            --ref main \
+            -f tag="$TAG" \
+            -f attempt="$NEXT"
