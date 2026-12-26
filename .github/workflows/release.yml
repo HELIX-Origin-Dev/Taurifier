@@ -293,13 +293,15 @@ jobs:
               cp "$found" "./$bin"
               ASSETS+=("./$bin")
               case "$bin" in
-                taurifier-linux-x64) mkdir -p artifacts/taurifier-linux-x64 && cp "$found" artifacts/taurifier-linux-x64/ ;;
-                taurifier-linux-arm64) mkdir -p artifacts/taurifier-linux-arm64 && cp "$found" artifacts/taurifier-linux-arm64/ ;;
-                taurifier-darwin-x64) mkdir -p artifacts/taurifier-darwin-x64 && cp "$found" artifacts/taurifier-darwin-x64/ ;;
-                taurifier-darwin-arm64) mkdir -p artifacts/taurifier-darwin-arm64 && cp "$found" artifacts/taurifier-darwin-arm64/ ;;
-                taurifier-win32-x64.exe) mkdir -p artifacts/taurifier-win32-x64 && cp "$found" artifacts/taurifier-win32-x64/ ;;
-                taurifier-win32-arm64.exe) mkdir -p artifacts/taurifier-win32-arm64 && cp "$found" artifacts/taurifier-win32-arm64/ ;;
+                taurifier-linux-x64) dest="artifacts/taurifier-linux-x64" ;;
+                taurifier-linux-arm64) dest="artifacts/taurifier-linux-arm64" ;;
+                taurifier-darwin-x64) dest="artifacts/taurifier-darwin-x64" ;;
+                taurifier-darwin-arm64) dest="artifacts/taurifier-darwin-arm64" ;;
+                taurifier-win32-x64.exe) dest="artifacts/taurifier-win32-x64" ;;
+                taurifier-win32-arm64.exe) dest="artifacts/taurifier-win32-arm64" ;;
               esac
+              mkdir -p "$dest"
+              if [ "$found" != "$dest/$bin" ]; then cp "$found" "$dest/$bin"; fi
             else
               MISSING+=("$bin")
             fi
