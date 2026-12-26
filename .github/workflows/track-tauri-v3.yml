@@ -2,8 +2,10 @@ name: Track Tauri v3
 run-name: "Track Tauri v3 · ${{ github.event_name }}"
 
 on:
+  push:
+    branches: [v56.x]
   schedule:
-    # Daily 13:00 UTC check against upstream tauri-apps/tauri@v3.
+    # Daily 13:00 UTC check against upstream tauri-apps/tauri@v3 and branch v56.x.
     - cron: '0 13 * * *'
   workflow_dispatch:
     inputs:
@@ -36,6 +38,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TRACKER_REPO: ${{ github.repository }}
+          TRACK_BRANCH: v56.x
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             node scripts/track-tauri-v3.mjs --dry-run
