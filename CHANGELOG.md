@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [54.0.1] - 2026-12-26
+
+### Fixed
+
+- **Linux display-name sanitization:** preserved spaces in app names on Linux (stripping only invisible bidi control characters and trimming) so generated `productName`, `.desktop` entries, and Wayland `app_id` metadata keep the expected display name.
+
 ## [54.0.0] - 2026-12-26
 
 The native Rust builder (`builder/`, `taurifier-builder`) becomes the shipped Taurifier: the published `@helix-origin-dev/taurifier` package is now the zero-dependency Node wrapper (`node-wrapper/`) that resolves and spawns the bundled per-platform Rust binary, with the `template/app` scaffold template carried in the package.
