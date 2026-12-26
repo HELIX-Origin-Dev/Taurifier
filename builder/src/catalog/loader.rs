@@ -366,46 +366,61 @@ overlays:
     }
 
     #[test]
-    fn loads_real_outlook_profile_and_icon_switching_feature_when_present() {
+    fn loads_real_outlook_profile_and_applies_synthetic_feature_pack() {
         let dir = sibling_catalog_dir();
-        if !dir.is_dir() {
-            return;
+        if dir.is_dir() {
+            let outlook = load_profile_from_dir(&dir, "outlook").expect("load outlook");
+            assert_eq!(outlook.id.as_deref(), Some("outlook"));
+            assert_eq!(
+                outlook.target_url.as_deref(),
+                Some("https://outlook.office.com/mail")
+            );
         }
-        let outlook = load_profile_from_dir(&dir, "outlook").expect("load outlook");
-        assert_eq!(outlook.id.as_deref(), Some("outlook"));
-        assert_eq!(
-            outlook.target_url.as_deref(),
-            Some("https://outlook.office.com/mail")
-        );
 
-        let icon_switch =
-            load_feature_from_dir(&dir, "icon-switching").expect("load icon-switching");
-        assert_eq!(icon_switch.id, "icon-switching");
-        assert_eq!(icon_switch.overlays.len(), 1);
-        assert!(icon_switch
-            .hooks
-            .as_ref()
-            .and_then(|h| h.nsis_uninstall.as_ref())
-            .is_some());
+        let synthetic_root =
+            std::env::temp_dir().join(format!("taurifier-catalog-synth-{}", std::process::id()));
+        let overlay_dir = synthetic_root.join("features/sample-hook/overlays");
+        let _ = fs::remove_dir_all(&synthetic_root);
+        fs::create_dir_all(&overlay_dir).expect("create overlay dir");
+        fs::write(
+            synthetic_root.join("features/sample-hook/feature.yml"),
+            r#"
+id: sample-hook
+name: Sample Hook
+category: packaging
+summary: Synthetic feature pack for unit tests.
+version: 1.0.0
+platforms: [linux]
+overlays:
+  - source: overlays/postinst.sh
+    target: src-tauri/linux/postinst.sh
+    mode: "0755"
+params:
+  - name: APP_NAME
+    description: Display name
+    required: true
+"#,
+        )
+        .expect("write manifest");
+        fs::write(
+            overlay_dir.join("postinst.sh"),
+            "#!/bin/sh\necho \"{{APP_NAME}}\"\n",
+        )
+        .expect("write overlay");
 
-        let stage =
-            std::env::temp_dir().join(format!("taurifier-feature-test-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&stage);
+        let manifest = load_feature_from_dir(&synthetic_root, "sample-hook").expect("load feature");
+        assert_eq!(manifest.id, "sample-hook");
+
+        let stage = synthetic_root.join("stage");
         let mut params = BTreeMap::new();
         params.insert("APP_NAME".to_string(), "Demo App".to_string());
-        params.insert("STEM".to_string(), "DemoApp".to_string());
-        params.insert("HEADER_LABEL".to_string(), "icon switching".to_string());
-        let written =
-            apply_feature_overlays_from_dir(&dir, &icon_switch, &stage, &params)
-                .expect("apply overlays");
+        let written = apply_feature_overlays_from_dir(&synthetic_root, &manifest, &stage, &params)
+            .expect("apply overlays");
         assert_eq!(written, vec!["src-tauri/linux/postinst.sh".to_string()]);
         let postinst =
             fs::read_to_string(stage.join("src-tauri/linux/postinst.sh")).expect("read staged");
-        assert!(postinst.contains("APP_NAME=\"Demo App\""));
-        assert!(postinst.contains("STEM=\"DemoApp\""));
-        assert!(postinst.contains("HEADER_LABEL=\"icon switching\""));
+        assert!(postinst.contains("echo \"Demo App\""));
         assert!(!postinst.contains("{{APP_NAME}}"));
-        assert!(!postinst.contains("{{HEADER_LABEL}}"));
-        let _ = fs::remove_dir_all(&stage);
+        let _ = fs::remove_dir_all(&synthetic_root);
     }
 }
