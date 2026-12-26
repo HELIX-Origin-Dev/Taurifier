@@ -5,6 +5,7 @@ pub mod execute;
 pub mod pipeline;
 pub mod prepare;
 pub mod stamp;
+pub mod tauri_passthrough;
 
 pub use execute::{
     is_tauri_project_dir, plan_tauri_build_command, resolve_tauri_command, run_tauri_build,
@@ -18,3 +19,4 @@ pub use prepare::{
     stamp_taurifier_crates_deps, ParsedAdguardRules,
 };
 pub use stamp::{build_inject_script, pick_taurifier_options_json, stamp_adguard_files};
+pub use tauri_passthrough::{is_tauri_subcommand, plan_tauri_passthrough, run_tauri_passthrough};

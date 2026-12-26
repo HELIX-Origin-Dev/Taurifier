@@ -6,7 +6,8 @@ use std::env;
 use std::path::PathBuf;
 use std::process;
 use taurifier_builder::build::{
-    is_tauri_project_dir, prepare_project, run_tauri_build, BuildInvocationOptions, PrepareRequest,
+    is_tauri_project_dir, is_tauri_subcommand, prepare_project, run_tauri_build,
+    run_tauri_passthrough, BuildInvocationOptions, PrepareRequest,
 };
 use taurifier_builder::constants::BUILDER_VERSION;
 use taurifier_builder::infer::{infer_arch, infer_platform};
@@ -25,6 +26,8 @@ Usage:\n\
   taurifier --scaffold <out> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--crate <id>]... [--inject <file>]... [--adguard <file>]... [--param KEY=VALUE]... [--config <file>] [--targets <csv>]\n\
   taurifier --resolve <options...>\n\
   taurifier --build <dir> [--targets <csv>] [--debug] [--dry-run]\n\
+  taurifier <tauri-subcommand> [args...]   (verbatim pass-through to `cargo tauri`)\n\
+  taurifier tauri <args...>                (explicit pass-through to `cargo tauri`)\n\
   taurifier <targetUrl> [outputDirectory] [options...]\n\
   taurifier \"<Name>\" <targetUrl> [outputDirectory] [options...]",
         BUILDER_VERSION
@@ -331,6 +334,8 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         Some("--build") => run_build(args),
+        Some("tauri") => run_tauri_passthrough(&args[1..]),
+        Some(cmd) if is_tauri_subcommand(cmd) => run_tauri_passthrough(args),
         Some(other) if !other.starts_with('-') => run_scaffold(&positional_scaffold_args(args)?),
         Some(other) => Err(format!(
             "Unknown flag \"{other}\". Run with --help for usage."
