@@ -188,7 +188,10 @@ jobs:
           }
           EXISTING="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || true)"
           has_asset() { printf '%s\n' "$EXISTING" | grep -Fxq "$1"; }
-          for plat in linux macos windows; do
+          # macOS is manual-build-only (runner capacity reliability, 2026-12-26).
+          echo "need_macos=false" >> "$GITHUB_OUTPUT"
+          echo "macos_arches=" >> "$GITHUB_OUTPUT"
+          for plat in linux windows; do
             if ! in_scope "$plat"; then
               echo "Skipping $plat (out of scope '$SCOPE'; will carry forward from previous release)."
               echo "need_${plat}=false" >> "$GITHUB_OUTPUT"
@@ -232,9 +235,9 @@ jobs:
       contents: read
 
   build-macos:
-    name: Build macOS binaries
+    name: Build macOS binaries (manual build only)
     needs: [publish, detect-missing]
-    if: needs.detect-missing.outputs.need_macos == 'true'
+    if: false
     uses: ./.github/workflows/build-macos.yml
     with:
       ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
