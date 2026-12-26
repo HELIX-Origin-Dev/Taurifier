@@ -1,0 +1,23 @@
+{
+  "name": "@helix-origin-dev/taurifier",
+  "version": "54.0.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "description": "Thin Node wrapper over the native Rust Taurifier 54.x builder binary",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "exports": "./src/index.mjs",
+  "bin": {
+    "taurifier": "./bin/taurifier.mjs"
+  },
+  "files": [
+    "bin",
+    "src"
+  ]
+}

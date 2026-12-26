@@ -10,7 +10,8 @@ use std::process;
 use serde_json::Value;
 use taurifier_builder::build::{
     apply_bundle_targets, copy_dir_recursive, deep_merge_json, derive_identifier,
-    stamp_generic_installer_defaults,
+    is_tauri_project_dir, run_tauri_build, stamp_generic_installer_defaults,
+    BuildInvocationOptions,
 };
 use taurifier_builder::catalog::{
     fetch_and_apply_feature_overlays, fetch_feature, fetch_profile,
@@ -28,7 +29,8 @@ Usage:\n\
   taurifier --platform-info\n\
   taurifier --normalize-url <url>\n\
   taurifier --sanitize-name <name> [platform]\n\
-  taurifier --scaffold <out-dir> [--template <path-or-url>] [--name <name>] [--target-url <url>] [--catalogue <id>] [--feature <id>]... [--param KEY=VALUE]... [--config <tauri-merge.json>] [--targets <csv>]",
+  taurifier --scaffold <out-dir> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--param KEY=VALUE]... [--config <tauri-merge.json>] [--targets <csv>]\n\
+  taurifier --build <project-dir> [--targets <csv>] [--debug] [--dry-run]",
         BUILDER_VERSION
     );
 }
@@ -58,7 +60,7 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
             "--scaffold" => out_dir = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
             "--template" => template_path = PathBuf::from(parse_flag_value(args, &mut idx, flag)?),
             "--name" => name = Some(parse_flag_value(args, &mut idx, flag)?),
-            "--target-url" => target_url = Some(parse_flag_value(args, &mut idx, flag)?),
+            "--url" | "--target-url" => target_url = Some(parse_flag_value(args, &mut idx, flag)?),
             "--catalogue" | "--catalog" => catalogue_id = Some(parse_flag_value(args, &mut idx, flag)?),
             "--feature" => features.push(parse_flag_value(args, &mut idx, flag)?),
             "--config" => config_path = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
@@ -145,6 +147,52 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn run_build(args: &[String]) -> Result<(), String> {
+    let mut project_dir: Option<PathBuf> = None;
+    let mut targets: Option<String> = None;
+    let mut debug = false;
+    let mut dry_run = false;
+
+    let mut idx = 0;
+    while idx < args.len() {
+        let flag = args[idx].as_str();
+        match flag {
+            "--build" => project_dir = Some(PathBuf::from(parse_flag_value(args, &mut idx, flag)?)),
+            "--targets" => targets = Some(parse_flag_value(args, &mut idx, flag)?),
+            "--debug" => debug = true,
+            "--dry-run" => dry_run = true,
+            other => return Err(format!("Unknown build flag \"{other}\".")),
+        }
+        idx += 1;
+    }
+
+    let dir = project_dir.ok_or_else(|| "Missing <project-dir> after --build.".to_string())?;
+    if !is_tauri_project_dir(&dir) {
+        return Err(format!(
+            "Not a Taurifier/Tauri project directory (missing src-tauri/tauri.conf.json): {}",
+            dir.display()
+        ));
+    }
+
+    let planned = run_tauri_build(&BuildInvocationOptions {
+        project_dir: dir,
+        targets,
+        debug,
+        skip_bundle: false,
+        dry_run,
+    })?;
+
+    if dry_run {
+        println!(
+            "DRY-RUN cwd={} cmd={} {}",
+            planned.cwd.display(),
+            planned.program,
+            planned.args.join(" ")
+        );
+    }
+    Ok(())
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         None | Some("--help") | Some("-h") => {
@@ -185,6 +233,7 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         Some("--scaffold") => run_scaffold(args),
+        Some("--build") => run_build(args),
         Some(other) => Err(format!(
             "Unknown flag \"{other}\". Run with --help for usage."
         )),
