@@ -45,8 +45,8 @@ flowchart LR
 
 | Milestone | Target | Status | Scope |
 | --- | --- | --- | --- |
-| Builder Fixes Release | `53.3.0` | Preparing | Node 24 LTS floor, plain `--config` merge, user-owned Rust/npm homes, unified `template/`, `.npmrc` scaffold wiring |
-| Native Rust Builder | `54.x` | Official Direction | Replace TypeScript builder with native Rust while keeping template core and CLI contract |
+| Builder Fixes Release | `53.3.0` | Shipped | Node 24 LTS floor, plain `--config` merge, user-owned Rust/npm homes, unified `template/`, `.npmrc` scaffold wiring |
+| Native Rust Builder | `54.0.0` | Shipped | Native Rust builder (`builder/`) shipped via the thin Node wrapper package (`node-wrapper/`) with bundled per-platform binaries and `template/app`; classic positional CLI forms retained |
 | Tauri v3 Migration | `55.x` | Expected | Track Tauri v3 API, AGP, and template changes once released |
 
 - **Near-Term (`53.x`):**

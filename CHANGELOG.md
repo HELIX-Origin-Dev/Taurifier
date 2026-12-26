@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [54.0.0] - 2026-12-26
+
+The native Rust builder (`builder/`, `taurifier-builder`) becomes the shipped Taurifier: the published `@helix-origin-dev/taurifier` package is now the zero-dependency Node wrapper (`node-wrapper/`) that resolves and spawns the bundled per-platform Rust binary, with the `template/app` scaffold template carried in the package.
+
+### Breaking changes
+
+- **CLI distribution changed:** the npm package no longer ships the TypeScript builder; `bin/taurifier` delegates to the native Rust binary (bundled per platform/arch, `TAURIFIER_BIN` env override, then PATH). Programmatic TS consumers should use the wrapper's `runTaurifier()` instead of importing the old `lib/` entry points.
+- **Canonical CLI is flag-style** (`--scaffold <out> …`, `--build <dir> …`, `--resolve`, `--info`); the classic positional forms (`taurifier <targetUrl> [outputDirectory]`, name-first `"Name" <targetUrl> …`, and `--scaffold <path> ["Name" ["URL"]]`) remain supported for 53.x compatibility.
+
+### Added
+
+- **Per-platform release binaries:** release builds attach the wrapper tarball plus `linux`/`darwin`/`win32` × `x64`/`arm64` native binaries and `SHA256SUMS.txt`, built by the dedicated `build-{linux,macos,windows}.yml` workflows and assembled by `scripts/release/assemble-wrapper.sh`.
+- **Template resolution relative to the executable:** the default `template/app` is found next to the installed package when no checkout-relative template exists.
+
 ## [53.3.0] - 2026-12-25
 
 Final 53.x TypeScript builder update before the 54.x Rust rewrite: raises the Node.js floor to 24 LTS, unifies templates under `template/`, keeps user-owned Rust/npm homes untouched, restores plain Tauri `--config` merge semantics, and clears all ESLint/Prettier findings.

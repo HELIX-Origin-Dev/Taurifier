@@ -118,7 +118,7 @@ jobs:
             echo "| Check | Result | Evidence |"
             echo "|---|---|---|"
             echo "| Release notes | passed | Rendered from the CHANGELOG.md $VERSION section by this workflow |"
-            echo "| Platform assets | n/a | No-asset release by design (see the repository) |"
+            echo "| Platform assets | attached by per-platform Rust binary jobs | Wrapper tarball + linux/darwin/win32 x64+arm64 binaries + SHA256SUMS.txt |"
             echo "| Secret hygiene | passed | No secrets/local paths in tracked notes |"
             echo ""
             echo "## 🔗 Links"
@@ -144,10 +144,42 @@ jobs:
               --notes-file .release-notes.md
           fi
 
-  package:
-    name: Build and attach release tarball
+  # Per-platform native Rust binary builds (dedicated workflows,
+  # one per platform; each attaches nothing — artifacts flow to the
+  # assemble job below).
+  build-linux:
+    name: Build Linux binaries
     needs: [publish]
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
+
+  build-macos:
+    name: Build macOS binaries
+    needs: [publish]
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
+
+  build-windows:
+    name: Build Windows binaries
+    needs: [publish]
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
+
+  package:
+    name: Assemble wrapper package and attach release assets
+    needs: [publish, build-linux, build-macos, build-windows]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v7
@@ -158,23 +190,35 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: lts/*
-          cache: npm
-      - name: Install dependencies (prepare builds lib/)
-        run: npm ci
-      - name: Pack version-free release tarball and attach
+      - name: Download Rust binary artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: taurifier-*
+          path: artifacts
+      - name: Assemble Node wrapper package
+        run: bash scripts/release/assemble-wrapper.sh artifacts
+      - name: Pack wrapper tarball and checksums, attach to release
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          npm pack
-          TARBALL=$(ls ./*.tgz | head -n 1)
-          mv "$TARBALL" taurifier.tgz
-          ls -la taurifier.tgz
-          gh release upload "$TAG" taurifier.tgz --repo "${{ github.repository }}" --clobber
+          (cd node-wrapper && npm pack)
+          mv node-wrapper/*.tgz taurifier.tgz
+          ASSETS=(taurifier.tgz)
+          for d in artifacts/taurifier-*/; do
+            for f in "$d"taurifier-*; do
+              case "$f" in *.sha256) continue ;; esac
+              cp "$f" "./$(basename "$f")"
+              ASSETS+=("./$(basename "$f")")
+            done
+          done
+          sha256sum taurifier.tgz taurifier-linux-x64 taurifier-linux-arm64 taurifier-darwin-x64 taurifier-darwin-arm64 taurifier-win32-x64.exe taurifier-win32-arm64.exe > SHA256SUMS.txt
+          ls -la taurifier.tgz SHA256SUMS.txt taurifier-linux-* taurifier-darwin-* taurifier-win32-*
+          gh release upload "$TAG" "${ASSETS[@]}" SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
 
   publish-npm:
-    name: Publish to GitHub Packages
+    name: Publish wrapper to GitHub Packages
     needs: [package]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -191,21 +235,24 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: lts/*
-          cache: npm
           registry-url: https://npm.pkg.github.com
           scope: '@helix-origin-dev'
-      - name: Install dependencies (prepare builds lib/)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-        run: npm ci
-      - name: Publish @helix-origin-dev/taurifier
+      - name: Download Rust binary artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: taurifier-*
+          path: artifacts
+      - name: Assemble Node wrapper package
+        run: bash scripts/release/assemble-wrapper.sh artifacts
+      - name: Publish @helix-origin-dev/taurifier (native wrapper)
+        working-directory: node-wrapper
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: npm publish
 
   report:
     name: Report genuine publish failures (one issue per run)
-    needs: [publish, package, publish-npm]
+    needs: [publish, build-linux, build-macos, build-windows, package, publish-npm]
     if: always() && (needs.publish.result == 'success' || needs.publish.result == 'failure')
     outputs:
       issue_number: ${{ steps.issue.outputs.issue_number }}

@@ -1,6 +1,6 @@
 [package]
 name = "taurifier-builder"
-version = "54.0.0-alpha.1"
+version = "54.0.0"
 edition = "2021"
 license = "MIT"
 description = "Native Rust builder core and CLI for Taurifier 54.x"
