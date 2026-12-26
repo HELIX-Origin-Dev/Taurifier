@@ -9,6 +9,9 @@ pub const CATALOG_RAW_BASE: &str =
 pub const ICONS_RAW_INDEX_URL: &str =
     "https://raw.githubusercontent.com/HELIX-Origin-Dev/Taurifier-Icons/main/index.json";
 
+pub const TAURIFIER_CRATES_REPO: &str = "https://github.com/HELIX-Origin-Dev/Taurifier-Crates.git";
+pub const TAURIFIER_CRATES_REV_OR_TAG: &str = "v0.1.0";
+
 pub const DEFAULT_NSIS_INSTALLER_RELATIVE: &str = "template/app/src-tauri/nsis/installer.nsi";
 pub const DEFAULT_NSIS_SIDEBAR_RELATIVE: &str = "template/app/src-tauri/nsis/sidebar.bmp";
 pub const DEFAULT_LINUX_POSTINST_RELATIVE: &str = "template/app/src-tauri/linux/postinst.sh";

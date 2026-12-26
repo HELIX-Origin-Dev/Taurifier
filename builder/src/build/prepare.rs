@@ -360,6 +360,61 @@ pub fn stamp_installer_languages(tauri_conf: &mut Value, raw_languages: &str) {
     }
 }
 
+/// Maps a short `--crate <id>` name to its Cargo package name inside `Taurifier-Crates`.
+pub fn resolve_crate_package_name(id: &str) -> &'static str {
+    match id {
+        "adblock" | "taurifier-adblock" => "taurifier-adblock",
+        "icon-switching" | "iconswitching" => "icon-switching",
+        _ => "",
+    }
+}
+
+/// Inserts missing `Taurifier-Crates` git dependency lines under `[dependencies]`
+/// in a generated `src-tauri/Cargo.toml`.
+pub fn stamp_taurifier_crates_deps(
+    cargo_toml: &str,
+    crate_ids: &[String],
+    git_url: &str,
+    tag: &str,
+) -> Result<String, String> {
+    if crate_ids.is_empty() {
+        return Ok(cargo_toml.to_string());
+    }
+    let mut additions = Vec::new();
+    for id in crate_ids {
+        let pkg = resolve_crate_package_name(id);
+        if pkg.is_empty() {
+            return Err(format!(
+                "Unknown Taurifier-Crates id \"{id}\" (supported: adblock, icon-switching)"
+            ));
+        }
+        let dep_line = format!("{pkg} = {{ git = \"{git_url}\", tag = \"{tag}\" }}");
+        if !cargo_toml.contains(&format!("{pkg} =")) {
+            additions.push(dep_line);
+        }
+    }
+    if additions.is_empty() {
+        return Ok(cargo_toml.to_string());
+    }
+    let marker = "[dependencies]";
+    if let Some(pos) = cargo_toml.find(marker) {
+        let insert_at = cargo_toml[pos..]
+            .find('\n')
+            .map(|rel| pos + rel + 1)
+            .unwrap_or(cargo_toml.len());
+        let mut out = String::with_capacity(cargo_toml.len() + additions.len() * 80);
+        out.push_str(&cargo_toml[..insert_at]);
+        for line in additions {
+            out.push_str(&line);
+            out.push('\n');
+        }
+        out.push_str(&cargo_toml[insert_at..]);
+        Ok(out)
+    } else {
+        Err("Generated Cargo.toml is missing [dependencies] section".to_string())
+    }
+}
+
 /// Recursively copies a template directory into `dest`, skipping generated
 /// build/VCS directories (`node_modules`, `target`, `gen`, `.git`).
 pub fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<(), String> {
@@ -488,5 +543,24 @@ mod tests {
             conf["bundle"]["windows"]["nsis"]["displayLanguageSelector"],
             json!(true)
         );
+    }
+
+    #[test]
+    fn stamps_taurifier_crates_git_dependencies() {
+        let base = "[package]\nname = \"demo\"\n\n[dependencies]\nserde = \"1\"\n";
+        let out = stamp_taurifier_crates_deps(
+            base,
+            &["adblock".to_string(), "icon-switching".to_string()],
+            "https://github.com/HELIX-Origin-Dev/Taurifier-Crates.git",
+            "v0.1.0",
+        )
+        .expect("stamp crates");
+        assert!(out.contains(
+            "taurifier-adblock = { git = \"https://github.com/HELIX-Origin-Dev/Taurifier-Crates.git\", tag = \"v0.1.0\" }"
+        ));
+        assert!(out.contains(
+            "icon-switching = { git = \"https://github.com/HELIX-Origin-Dev/Taurifier-Crates.git\", tag = \"v0.1.0\" }"
+        ));
+        assert!(stamp_taurifier_crates_deps(base, &["unknown".to_string()], "https://example.com/r.git", "v0.1.0").is_err());
     }
 }

@@ -9,12 +9,13 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::catalog::{fetch_and_apply_feature_overlays, fetch_feature};
+use crate::constants::{TAURIFIER_CRATES_REPO, TAURIFIER_CRATES_REV_OR_TAG};
 use crate::icon::{resolve_and_write_icon_master, MaterializedIcon};
 use crate::options::{AppOptions, StringOrList};
 
 use super::prepare::{
     apply_bundle_targets, copy_dir_recursive, deep_merge_json, derive_identifier,
-    stamp_generic_installer_defaults, stamp_installer_languages,
+    stamp_generic_installer_defaults, stamp_installer_languages, stamp_taurifier_crates_deps,
 };
 use super::stamp::{build_inject_script, pick_taurifier_options_json, stamp_adguard_files};
 
@@ -24,6 +25,7 @@ pub struct PrepareRequest<'a> {
     pub options: &'a AppOptions,
     pub features: &'a [String],
     pub feature_params: &'a BTreeMap<String, String>,
+    pub crates: &'a [String],
     pub resolve_icon: bool,
 }
 
@@ -127,6 +129,20 @@ pub fn prepare_project(req: &PrepareRequest<'_>) -> Result<PrepareReport, String
         None
     };
 
+    if !req.crates.is_empty() {
+        let cargo_path = req.out_dir.join("src-tauri/Cargo.toml");
+        let raw_cargo = fs::read_to_string(&cargo_path)
+            .map_err(|err| format!("Failed reading {}: {err}", cargo_path.display()))?;
+        let updated = stamp_taurifier_crates_deps(
+            &raw_cargo,
+            req.crates,
+            TAURIFIER_CRATES_REPO,
+            TAURIFIER_CRATES_REV_OR_TAG,
+        )?;
+        fs::write(&cargo_path, updated)
+            .map_err(|err| format!("Failed writing {}: {err}", cargo_path.display()))?;
+    }
+
     let mut applied_features = Vec::new();
     for feature_id in req.features {
         let manifest = fetch_feature(feature_id)?;
@@ -174,6 +190,7 @@ mod tests {
             options: &app,
             features: &[],
             feature_params: &params,
+            crates: &[],
             resolve_icon: false,
         })
         .expect("prepare");

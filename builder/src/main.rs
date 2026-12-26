@@ -22,7 +22,7 @@ Usage:\n\
   taurifier --info\n\
   taurifier --normalize <url>\n\
   taurifier --sanitize <name> [platform]\n\
-  taurifier --scaffold <out> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--inject <file>]... [--adguard <file>]... [--param KEY=VALUE]... [--config <file>] [--targets <csv>]\n\
+  taurifier --scaffold <out> [--template <path-or-url>] [--name <name>] [--url <url>] [--catalogue <id>] [--feature <id>]... [--crate <id>]... [--inject <file>]... [--adguard <file>]... [--param KEY=VALUE]... [--config <file>] [--targets <csv>]\n\
   taurifier --resolve <options...>\n\
   taurifier --build <dir> [--targets <csv>] [--debug] [--dry-run]",
         BUILDER_VERSION
@@ -40,6 +40,7 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
     let mut out_dir: Option<PathBuf> = None;
     let mut template_path = PathBuf::from("template/app");
     let mut features: Vec<String> = Vec::new();
+    let mut crates: Vec<String> = Vec::new();
     let mut params: BTreeMap<String, String> = BTreeMap::new();
     let mut forward_args: Vec<String> = Vec::new();
 
@@ -55,6 +56,7 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
                 forward_args.push(value);
             }
             "--feature" => features.push(parse_flag_value(args, &mut idx, flag)?),
+            "--crate" => crates.push(parse_flag_value(args, &mut idx, flag)?),
             "--param" => {
                 let raw = parse_flag_value(args, &mut idx, flag)?;
                 let (k, v) = raw
@@ -82,6 +84,7 @@ fn run_scaffold(args: &[String]) -> Result<(), String> {
         options: &app,
         features: &features,
         feature_params: &params,
+        crates: &crates,
         resolve_icon: true,
     })?;
     if let Some(icon) = report.materialized_icon {
