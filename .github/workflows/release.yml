@@ -29,10 +29,15 @@ on:
         description: 'Release tag (e.g. v0.1.0)'
         required: true
         type: string
+      attempt:
+        description: 'Auto-retry attempt counter (internal; max 3)'
+        required: false
+        default: '1'
+        type: string
 
 permissions:
   contents: write
-  actions: read
+  actions: write
   issues: write
   pull-requests: write
   packages: write
@@ -151,32 +156,84 @@ jobs:
           fi
 
   # Per-platform native Rust binary builds (dedicated workflows,
-  # one per platform; each attaches nothing — artifacts flow to the
-  # assemble job below).
+  # arch-aware: skips any binary already attached on the GitHub Release).
+  detect-missing:
+    name: Detect missing platform/arch binaries
+    needs: [publish]
+    runs-on: ubuntu-latest
+    outputs:
+      need_linux: ${{ steps.check.outputs.need_linux }}
+      linux_arches: ${{ steps.check.outputs.linux_arches }}
+      need_macos: ${{ steps.check.outputs.need_macos }}
+      macos_arches: ${{ steps.check.outputs.macos_arches }}
+      need_windows: ${{ steps.check.outputs.need_windows }}
+      windows_arches: ${{ steps.check.outputs.windows_arches }}
+    steps:
+      - name: Check already-attached release assets
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+          has_asset() { printf '%s\n' "$EXISTING" | grep -Fxq "$1"; }
+          for plat in linux macos windows; do
+            arches=""
+            case "$plat" in
+              linux)
+                has_asset taurifier-linux-x64 || arches="${arches}x64,"
+                has_asset taurifier-linux-arm64 || arches="${arches}arm64,"
+                ;;
+              macos)
+                has_asset taurifier-darwin-x64 || arches="${arches}x64,"
+                has_asset taurifier-darwin-arm64 || arches="${arches}arm64,"
+                ;;
+              windows)
+                has_asset taurifier-win32-x64.exe || arches="${arches}x64,"
+                has_asset taurifier-win32-arm64.exe || arches="${arches}arm64,"
+                ;;
+            esac
+            arches="${arches%,}"
+            if [ -n "$arches" ]; then
+              echo "need_${plat}=true" >> "$GITHUB_OUTPUT"
+              echo "${plat}_arches=${arches}" >> "$GITHUB_OUTPUT"
+            else
+              echo "need_${plat}=false" >> "$GITHUB_OUTPUT"
+              echo "${plat}_arches=" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
   build-linux:
     name: Build Linux binaries
-    needs: [publish]
+    needs: [publish, detect-missing]
+    if: needs.detect-missing.outputs.need_linux == 'true'
     uses: ./.github/workflows/build-linux.yml
     with:
       ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      arches: ${{ needs.detect-missing.outputs.linux_arches }}
     permissions:
       contents: read
 
   build-macos:
     name: Build macOS binaries
-    needs: [publish]
+    needs: [publish, detect-missing]
+    if: needs.detect-missing.outputs.need_macos == 'true'
     uses: ./.github/workflows/build-macos.yml
     with:
       ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      arches: ${{ needs.detect-missing.outputs.macos_arches }}
     permissions:
       contents: read
 
   build-windows:
     name: Build Windows binaries
-    needs: [publish]
+    needs: [publish, detect-missing]
+    if: needs.detect-missing.outputs.need_windows == 'true'
     uses: ./.github/workflows/build-windows.yml
     with:
       ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      arches: ${{ needs.detect-missing.outputs.windows_arches }}
     permissions:
       contents: read
 
@@ -225,9 +282,23 @@ jobs:
           MISSING=()
           for bin in "${EXPECTED[@]}"; do
             found="$(find artifacts -type f -name "$bin" | head -n 1 || true)"
-            if [ -n "$found" ]; then
+            if [ -z "$found" ]; then
+              mkdir -p "artifacts/existing"
+              if gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$bin" --dir "artifacts/existing" --clobber 2>/dev/null; then
+                found="artifacts/existing/$bin"
+              fi
+            fi
+            if [ -n "$found" ] && [ -f "$found" ]; then
               cp "$found" "./$bin"
               ASSETS+=("./$bin")
+              case "$bin" in
+                taurifier-linux-x64) mkdir -p artifacts/taurifier-linux-x64 && cp "$found" artifacts/taurifier-linux-x64/ ;;
+                taurifier-linux-arm64) mkdir -p artifacts/taurifier-linux-arm64 && cp "$found" artifacts/taurifier-linux-arm64/ ;;
+                taurifier-darwin-x64) mkdir -p artifacts/taurifier-darwin-x64 && cp "$found" artifacts/taurifier-darwin-x64/ ;;
+                taurifier-darwin-arm64) mkdir -p artifacts/taurifier-darwin-arm64 && cp "$found" artifacts/taurifier-darwin-arm64/ ;;
+                taurifier-win32-x64.exe) mkdir -p artifacts/taurifier-win32-x64 && cp "$found" artifacts/taurifier-win32-x64/ ;;
+                taurifier-win32-arm64.exe) mkdir -p artifacts/taurifier-win32-arm64 && cp "$found" artifacts/taurifier-win32-arm64/ ;;
+              esac
             else
               MISSING+=("$bin")
             fi
@@ -257,7 +328,7 @@ jobs:
     needs: [package]
     # Stable tags only and only when all 6 binaries are present (never publish
     # an incomplete wrapper tarball to GitHub Packages).
-    if: always() && github.event_name == 'push' && !contains(github.ref_name, '-') && needs.package.outputs.all_present == 'true'
+    if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !contains(github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name, '-') && needs.package.outputs.all_present == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -266,7 +337,7 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
           token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Setup Node.js (GitHub Packages registry)
         uses: actions/setup-node@v7
@@ -279,6 +350,26 @@ jobs:
         with:
           pattern: taurifier-*
           path: artifacts
+      - name: Fill any already-attached binaries from release
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          for spec in \
+            "taurifier-linux-x64:taurifier-linux-x64" \
+            "taurifier-linux-arm64:taurifier-linux-arm64" \
+            "taurifier-darwin-x64:taurifier-darwin-x64" \
+            "taurifier-darwin-arm64:taurifier-darwin-arm64" \
+            "taurifier-win32-x64.exe:taurifier-win32-x64" \
+            "taurifier-win32-arm64.exe:taurifier-win32-arm64"; do
+            bin="${spec%%:*}"
+            dir="${spec##*:}"
+            if [ ! -f "artifacts/$dir/$bin" ]; then
+              mkdir -p "artifacts/$dir"
+              gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$bin" --dir "artifacts/$dir" --clobber
+            fi
+          done
       - name: Assemble Node wrapper package
         run: bash scripts/release/assemble-wrapper.sh artifacts
       - name: Publish @helix-origin-dev/taurifier (native wrapper)
@@ -286,6 +377,40 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: npm publish
+
+  auto-retry:
+    name: Auto-retry release on cancelled runner leg
+    needs: [publish, build-linux, build-macos, build-windows, package]
+    if: >-
+      always() &&
+      needs.publish.result == 'success' &&
+      needs.package.outputs.all_present != 'true' &&
+      (needs.build-linux.result == 'cancelled' || needs.build-macos.result == 'cancelled' || needs.build-windows.result == 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Re-dispatch release workflow if attempts remain (max 3)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+        run: |
+          set -euo pipefail
+          CURRENT="${ATTEMPT:-1}"
+          MAX_ATTEMPTS=3
+          if [ "$CURRENT" -ge "$MAX_ATTEMPTS" ]; then
+            echo "Reached max auto-retry attempts ($MAX_ATTEMPTS) for $TAG — stopping."
+            exit 0
+          fi
+          NEXT=$((CURRENT + 1))
+          echo "Runner capacity cancel detected on $TAG (attempt $CURRENT/$MAX_ATTEMPTS) — dispatching attempt $NEXT..."
+          gh workflow run release.yml \
+            --repo "${{ github.repository }}" \
+            --ref main \
+            -f tag="$TAG" \
+            -f attempt="$NEXT"
 
   report:
     name: Report genuine publish failures (one issue per run)

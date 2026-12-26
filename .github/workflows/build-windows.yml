@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: ""
+      arches:
+        description: "Comma-separated arches to build (x64,arm64)"
+        required: false
+        type: string
+        default: "x64,arm64"
   workflow_dispatch:
 
 permissions:
@@ -36,17 +41,32 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
+      - name: Check requested arch
+        id: guard
+        shell: pwsh
+        run: |
+          $arches = "${{ inputs.arches || 'x64,arm64' }}" -split ',' | ForEach-Object { $_.Trim() }
+          if ($arches -contains "${{ matrix.arch }}") {
+            "run=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            Write-Host "Skipping ${{ matrix.arch }} (already attached or not requested)."
+            "run=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
       - name: Checkout
+        if: steps.guard.outputs.run == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
       - name: Setup Rust
+        if: steps.guard.outputs.run == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
       - name: Build release binary
+        if: steps.guard.outputs.run == 'true'
         run: cargo build --manifest-path builder/Cargo.toml --release --target ${{ matrix.target }}
       - name: Package artifact and checksum
+        if: steps.guard.outputs.run == 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
@@ -55,6 +75,7 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $out).Hash.ToLowerInvariant()
           "$hash  taurifier-win32-${{ matrix.arch }}.exe" | Set-Content -Encoding ascii "$out.sha256"
       - name: Upload Windows artifact
+        if: steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: taurifier-win32-${{ matrix.arch }}

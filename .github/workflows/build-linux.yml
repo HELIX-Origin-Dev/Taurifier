@@ -12,6 +12,11 @@ on:
         required: false
         type: string
         default: ""
+      arches:
+        description: "Comma-separated arches to build (x64,arm64)"
+        required: false
+        type: string
+        default: "x64,arm64"
   workflow_dispatch:
 
 permissions:
@@ -36,23 +41,35 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
+      - name: Check requested arch
+        id: guard
+        run: |
+          case ",${{ inputs.arches || 'x64,arm64' }}," in
+            *",${{ matrix.arch }},"*) echo "run=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Skipping ${{ matrix.arch }} (already attached or not requested)."; echo "run=false" >> "$GITHUB_OUTPUT" ;;
+          esac
       - name: Checkout
+        if: steps.guard.outputs.run == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
       - name: Setup Rust
+        if: steps.guard.outputs.run == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
       - name: Build release binary
+        if: steps.guard.outputs.run == 'true'
         run: cargo build --manifest-path builder/Cargo.toml --release --target ${{ matrix.target }}
       - name: Package artifact and checksum
+        if: steps.guard.outputs.run == 'true'
         run: |
           mkdir -p dist
           cp builder/target/${{ matrix.target }}/release/taurifier dist/taurifier-linux-${{ matrix.arch }}
           chmod +x dist/taurifier-linux-${{ matrix.arch }}
           sha256sum dist/taurifier-linux-${{ matrix.arch }} > dist/taurifier-linux-${{ matrix.arch }}.sha256
       - name: Upload Linux artifact
+        if: steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: taurifier-linux-${{ matrix.arch }}
