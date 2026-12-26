@@ -15,18 +15,20 @@ Requirements: Node.js ≥ 24 (LTS — 22 is end-of-life; the CLI enforces the fl
 
 ## Repo layout
 
-- `src/` — CLI + builder (TypeScript): `cli.ts` (yargs surface), `options/` (normalization + inference), `build/` (Tauri pipeline: `buildTaurifierApp`, `prepareTauriApp`), `infer/` (title/icon/OS inference), `helpers/`.
-- `shared/src/options/model.ts` — the `RawOptions`/`AppOptions` contract shared by CLI and programmatic API. Every option lands here first.
-- `template/` — the single root folder carrying the templates for both modes, assembled dynamically: `template/app/` is the one canonical core (Rust core `template/app/src-tauri/` + bundled adblock crate `template/app/adblock/`) — webwrap generation builds directly on it, and `--scaffold` copies it as the core of a consuming-product template project and generates the surrounding files (package.json, .npmrc, build-app script). The main window loads the target site directly in the native webview.
+- `builder/` — native Rust builder (`taurifier-builder`, shipped as `54.x`): `src/main.rs` (CLI dispatch), `src/options/` (`cli.rs`, `model.rs`, `resolve.rs`, `sanitize_filename.rs`, `normalize_url.rs`), `src/build/` (scaffold/prepare/build pipeline), `src/icon/` (icon discovery/conversion), `src/catalog/` (catalogue loader), `src/platform/`.
+- `node-wrapper/` — thin zero-dependency Node wrapper published as `@helix-origin-dev/taurifier` that resolves and invokes the bundled per-platform Rust binary.
+- `src/` + `shared/` — legacy 53.x TypeScript builder and `RawOptions` contract (kept for reference and JS tests).
+- `template/` — single root folder carrying the templates assembled dynamically: `template/app/` is the canonical Rust core (`template/app/src-tauri/` + bundled adblock crate `template/app/adblock/`).
 - `template/frameworks/<name>/` — frontend fragments (`vanilla` default, `svelte`, `react`, `vue`) stamped over the core at generation/scaffold time.
 - `portal/` — documentation site (Obsidian theme, zero-build assembler).
 
 ## Build, lint, test
 
 ```bash
-npm run build                 # tsc: shared + src (template builds at wrap time)
+cargo test --manifest-path builder/Cargo.toml   # native Rust builder tests
+npm run build                 # legacy TS build (shared + src)
 npm run lint
-npx jest --coverage=false     # unit tests on compiled lib/
+npm test                      # jest unit tests on compiled lib/
 ```
 
 Tests run on compiled output in `lib/`, never directly on `src/`. Coverage collection is disabled in the Jest config (babel-plugin-istanbul crashes on Node 26).
@@ -53,4 +55,4 @@ Static checks are hygiene only. Runtime changes need a live wrap + launched bina
 
 ## Versioning
 
-Taurifier continues Nativefier's semver from `52.0.0` (first Taurifier version `53.0.0` in `package.json` + `VERSION`). Changelog history is preserved in full: prepend new sections, never rewrite old entries. No package release until the revival is finished and premade templates are proven; distribution will be GitHub Packages (`@helix-origin-dev/taurifier`).
+Taurifier continues Nativefier's semver from `52.0.0` (first Taurifier version `53.0.0`, native Rust builder `54.0.0` in `package.json` + `builder/Cargo.toml`). Changelog history is preserved in full: prepend new sections, never rewrite old entries. Releases publish `@helix-origin-dev/taurifier` to GitHub Packages and attach per-platform binaries + `SHA256SUMS.txt` on GitHub Releases.

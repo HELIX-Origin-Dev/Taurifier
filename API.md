@@ -2,8 +2,8 @@
 
 Taurifier can be used two ways, with identical options through the same normalization/build path:
 
-- **CLI:** `taurifier <targetUrl> [outputDirectory] [options]` (from a clone: `node lib/cli.js ...` is the developer shortcut).
-- **Programmatic:** `buildTaurifierApp(options)` from the package entry point (async), plus the legacy callback-style default export for compatibility with very old callers.
+- **CLI (`54.x`):** `taurifier --scaffold <out> --url <url> [options...]` / `taurifier --build <dir> [options...]` (classic positional forms `<targetUrl> [outputDirectory]` and `"<Name>" <targetUrl> [outputDirectory]` also map to `--scaffold`). Flags are single-word-first — see the [CLI reference](https://taurifier.helix-origin.club/user/cli-reference/).
+- **Programmatic:** the `@helix-origin-dev/taurifier` package exports `runTaurifier()` from `node-wrapper/` to invoke the bundled native Rust builder binary (`builder/`, `taurifier-builder`). Legacy `src/` TypeScript exports (`buildTaurifierApp`) remain in the repository for 53.x reference only.
 
 ```ts
 import { buildTaurifierApp } from 'taurifier';
@@ -17,7 +17,7 @@ const appPath = await buildTaurifierApp({
 
 ## Options
 
-All options are `RawOptions` (see `shared/src/options/model.ts`). Defaults are applied during normalization; the full annotated list is in the [CLI reference](https://taurifier.helix-origin.club/user/cli-reference/). The most-used options:
+The Rust builder's `parse_raw_options` (`builder/src/options/cli.rs`) maps single-word-first flags (`--targets`, `--nobundle`, `--options`, `--mode`, `--identity`, `--titlebar`, `--shortcuts`, `--bookmarks`, `--envs`, `--downloads`, `--extensions`, `--internal`, `--strict`, `--top`, `--fullscreen`, `--frameless`, `--menubar`, `--single`, `--nocontext`, `--nodevtools`, `--nogpu`, `--clear`, `--discord`, `--crash`) into `RawOptions`. See the full annotated list in the [CLI reference](https://taurifier.helix-origin.club/user/cli-reference/). The legacy 53.x TypeScript option model lives in `shared/src/options/model.ts`.
 
 ### Identity & output
 

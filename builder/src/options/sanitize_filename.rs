@@ -62,7 +62,7 @@ fn apply_base_sanitize(input: &str) -> String {
 }
 
 /// Sanitizes `filename_to_sanitize` for safe cross-platform app naming.
-/// On `linux`, strips whitespace and LTR/RTL marks (`\u{200e}`, `\u{200f}`).
+/// On `linux`, preserves spaces while stripping LTR/RTL marks (`\u{200e}`, `\u{200f}`) and trimming.
 /// Falls back to `DEFAULT_APP_NAME` with a warning when the result is empty.
 pub fn sanitize_filename(
     platform: Option<&str>,
@@ -73,8 +73,10 @@ pub fn sanitize_filename(
     if platform == Some("linux") {
         result = result
             .chars()
-            .filter(|ch| !ch.is_whitespace() && *ch != '\u{200e}' && *ch != '\u{200f}')
-            .collect();
+            .filter(|ch| *ch != '\u{200e}' && *ch != '\u{200f}')
+            .collect::<String>()
+            .trim()
+            .to_string();
     }
 
     if result.is_empty() {
@@ -111,9 +113,9 @@ mod tests {
     }
 
     #[test]
-    fn strips_spaces_and_bidi_marks_on_linux() {
-        let (result, warn) = sanitize_filename(Some("linux"), "some \u{200e}name\u{200f}");
-        assert_eq!(result, "somename");
+    fn preserves_spaces_and_strips_bidi_marks_on_linux() {
+        let (result, warn) = sanitize_filename(Some("linux"), "some \u{200e}name\u{200f} ");
+        assert_eq!(result, "some name");
         assert!(warn.is_none());
     }
 
