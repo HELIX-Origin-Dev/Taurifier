@@ -33,4 +33,10 @@ cp -r template/app "$WRAPPER/template/app"
 rm -rf "$WRAPPER/template/app/src-tauri/target" "$WRAPPER/template/app/src-tauri/gen" \
        "$WRAPPER/template/app/adblock/target"
 
+if [ -f VERSION ]; then
+  PKG_VER="$(tr -d '[:space:]' < VERSION)"
+  node -e "const fs=require('fs'),p='$WRAPPER/package.json',d=JSON.parse(fs.readFileSync(p,'utf8'));d.version=process.argv[1];fs.writeFileSync(p,JSON.stringify(d,null,2)+'\n');" "$PKG_VER"
+  echo "Stamped $WRAPPER/package.json version to $PKG_VER"
+fi
+
 echo "Assembled $WRAPPER/bin + $WRAPPER/template/app"

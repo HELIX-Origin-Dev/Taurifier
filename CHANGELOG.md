@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [54.0.2] - 2026-12-26
+
+### Fixed
+
+- **Wrapper npm publish version stamping:** `scripts/release/assemble-wrapper.sh` now stamps `node-wrapper/package.json` from `VERSION` before publishing `@helix-origin-dev/taurifier`, and `VERSION` / `node-wrapper/package.json` are bumped past `54.0.0` so GitHub Packages publishes cleanly instead of colliding with `54.0.0`.
+
 ## [54.0.1] - 2026-12-26
 
 ### Fixed
